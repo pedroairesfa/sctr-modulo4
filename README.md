@@ -87,7 +87,7 @@ Repositórios dos outros módulos:
 | Módulo | Repositório | O que usar |
 |---|---|---|
 | 1 – MU | [Lucas-Lofrano/SCTR](https://github.com/Lucas-Lofrano/SCTR) | `firmware/modulo1/ferramentas/simulador_mu.py` |
-| 2 – proteção | [felipeft2/sctr](https://github.com/felipeft2/sctr/tree/feature) (branch `feature`) | formato do `protection_event` |
+| 2 – proteção | [felipeft2/sctr](https://github.com/felipeft2/sctr) | formato do `protection_event` |
 | 3 – IHM | [gabrielgomes16/projeto-scrtr-modulo3](https://github.com/gabrielgomes16/projeto-scrtr-modulo3) | `python -m modulo3` |
 
 Sem os Módulos 2 e 3 rodando, as ferramentas deste repositório fazem o papel deles. Em terminais
@@ -102,9 +102,6 @@ python ferramentas/escuta_relatorio.py --so-mudancas   # faz o papel do Módulo 
 
 O simulador do Módulo 1 só usa a biblioteca padrão do Python. No terminal dele, `degrau` gera um
 evento de corrente e `corrente 60` passa do pickup de 50 A da função 50 do Módulo 2.
-
-No Windows, o clone do repositório do Módulo 1 falha por nome de arquivo longo demais. Para evitar:
-`git clone -c core.longpaths=true https://github.com/Lucas-Lofrano/SCTR.git`
 
 ## Estrutura
 
