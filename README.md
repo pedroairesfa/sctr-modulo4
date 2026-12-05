@@ -32,6 +32,8 @@ cd sctr-modulo4
 python -m modulo4                                  # interface gráfica
 python -m modulo4 --destino IP_DO_MODULO_3:8080    # relatório direto para o Módulo 3
 python -m modulo4 --diagnostico                    # só terminal, com o resumo da rede a cada 2 s
+python -m modulo4 --registrar                      # grava pacotes, relatórios, avisos e capturas da janela
+python ferramentas/resumo_ensaio.py registros/ensaio_<data>.jsonl   # resumo do ensaio em Markdown
 python -m unittest                                 # testes
 ```
 

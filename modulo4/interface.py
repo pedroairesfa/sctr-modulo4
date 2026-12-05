@@ -3,6 +3,7 @@
 A janela nunca é tocada pelas outras threads: a cada 100 ms ela mesma consulta
 o estado (condições, MUs, contadores) e esvazia a fila de avisos.
 """
+import os
 import queue
 import time
 import tkinter as tk
@@ -13,6 +14,7 @@ from .expressao import ErroExpressao
 from .sistema import cabecalho, resumo_rede
 
 PERIODO_TELA_MS = 100
+PERIODO_CAPTURA_S = 15       # com --registrar: uma captura periódica da janela
 MAX_AVISOS = 500
 ROTULO_TODAS = "* (cada MU)"
 AJUDA = ("Exemplo: Ia > 15 A && Ic,min > 3 A && trip        Operadores: > < >= <= = !=  &&  ||  !  ( )\n"
@@ -50,6 +52,7 @@ class Janela:
         self._montar()
         for aviso in sistema.avisos_partida:
             self._incluir_aviso("aviso: " + aviso, False)
+        self._preparar_capturas()
         self.tique()
 
     # ---- montagem ------------------------------------------------------------
@@ -195,6 +198,56 @@ class Janela:
             except queue.Empty:
                 return
             self._incluir_aviso(texto_do_aviso(aviso), aviso[3])
+            self._capturar_logo("aviso %s %s %s" % (aviso[1], aviso[2], "ativa" if aviso[3] else "inativa"))
+
+    # ---- capturas da janela (só com --registrar) -----------------------------
+
+    def _preparar_capturas(self):
+        self._pasta_capturas = None
+        self._capturas = 0
+        self._captura_pendente = None
+        registro = self.sistema.registro
+        if registro is None:
+            return
+        try:
+            from PIL import ImageGrab
+        except ImportError:
+            registro.evento("captura_indisponivel", motivo="Pillow não instalado (pip install pillow)")
+            return
+        self._grab = ImageGrab.grab
+        self._pasta_capturas = registro.caminho.rsplit(".", 1)[0] + "_capturas"
+        os.makedirs(self._pasta_capturas, exist_ok=True)
+        self.raiz.bind("<F12>", lambda _evento: self._capturar_logo("F12"))
+        self.raiz.after(2000, self._capturar_periodico)
+
+    def _capturar_periodico(self):
+        self._capturar_logo("periódica")
+        self.raiz.after(PERIODO_CAPTURA_S * 1000, self._capturar_periodico)
+
+    def _capturar_logo(self, motivo):
+        """Agenda a captura para depois do próximo desenho (a tela já mostra o aviso)."""
+        if self._pasta_capturas is None or self._captura_pendente is not None:
+            return
+        self._captura_pendente = self.raiz.after(PERIODO_TELA_MS + 50, self._capturar, motivo)
+
+    def _capturar(self, motivo):
+        self._captura_pendente = None
+        raiz = self.raiz
+        raiz.update_idletasks()
+        x, y, largura, altura = raiz.winfo_rootx(), raiz.winfo_rooty(), raiz.winfo_width(), raiz.winfo_height()
+        self._capturas += 1
+        nome = "captura_%04d.png" % self._capturas
+        try:
+            # Com a escala do Windows acima de 100 %, o tkinter fala em pixels lógicos e a
+            # captura em pixels físicos: a tela inteira dá o fator entre os dois.
+            tela = self._grab()
+            fator = tela.width / float(raiz.winfo_screenwidth())
+            caixa = tuple(int(round(v * fator)) for v in (x, y, x + largura, y + altura))
+            tela.crop(caixa).save(os.path.join(self._pasta_capturas, nome))
+        except Exception as erro:   # minimizada, tela bloqueada etc.: segue sem a captura
+            self.sistema.registro.evento("captura_falhou", motivo=motivo, erro=repr(erro))
+            return
+        self.sistema.registro.evento("captura", arquivo=nome, motivo=motivo)
 
     @staticmethod
     def _sincronizar(arvore, linhas):

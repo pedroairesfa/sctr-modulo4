@@ -6,6 +6,7 @@
     python -m modulo4 --condicao "1: Ia > 3 && trip"
 """
 import argparse
+import os
 import queue
 import sys
 import time
@@ -47,6 +48,9 @@ def main(argumentos=None):
     analisador.add_argument("--sem-gui", action="store_true", help="não abre a janela; avisos no terminal")
     analisador.add_argument("--diagnostico", action="store_true",
                             help="como --sem-gui, mostrando a cada 2 s o que chegou de cada IP")
+    analisador.add_argument("--registrar", nargs="?", const="auto", metavar="ARQUIVO",
+                            help="grava pacotes recebidos, relatórios enviados e avisos (padrão: "
+                                 "registros/ensaio_<data>.jsonl) e captura a janela")
     analisador.add_argument("--segundos", type=float, help="com --sem-gui: encerra depois desse tempo")
     analisador.add_argument("--condicao", action="append", default=[], metavar="ID: EXPRESSAO",
                             help="cria uma condição na partida (pode repetir)")
@@ -69,6 +73,12 @@ def main(argumentos=None):
         print("erro na configuração: %s" % erro, file=sys.stderr)
         return 2
 
+    if opcoes.registrar:
+        caminho = opcoes.registrar
+        if caminho == "auto":
+            caminho = os.path.join("registros", time.strftime("ensaio_%Y%m%d_%H%M%S.jsonl"))
+        sistema.gravar_em(caminho)
+        print("gravando o ensaio em %s" % caminho, file=sys.stderr)
     sistema.iniciar()
     for item in opcoes.condicao:
         id_, _, texto = item.partition(":")

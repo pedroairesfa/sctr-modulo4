@@ -136,6 +136,7 @@ class GerenciadorCondicoes:
         self._eventos_por_mu = {}
         self.avisos = queue.Queue()         # (hora, id, mu, ativa, expressão) para a interface
         self.mudou = threading.Event()      # acorda a thread de relatório
+        self.registro = None                # Registro opcional (ensaio)
 
     def adicionar(self, id_, texto, alvo=TODAS, salvar=True):
         texto_id = str(id_).strip()
@@ -156,6 +157,8 @@ class GerenciadorCondicoes:
             self._condicoes[id_] = condicao
         condicao.start()
         self.mudou.set()
+        if self.registro is not None:
+            self.registro.evento("condicao_criada", id=id_, expressao=condicao.expressao.texto, alvo=alvo)
         if salvar:
             self.salvar()
         return condicao
@@ -168,6 +171,8 @@ class GerenciadorCondicoes:
         condicao.parar()
         condicao.join(timeout=2.0)
         self.mudou.set()
+        if self.registro is not None:
+            self.registro.evento("condicao_removida", id=id_)
         if salvar:
             self.salvar()
         return True
@@ -186,6 +191,8 @@ class GerenciadorCondicoes:
                 self._eventos_total += 1
                 self._eventos_por_mu[mu] = self._eventos_por_mu.get(mu, 0) + 1
         self.avisos.put((time.time(), condicao.id, mu, ativa, condicao.expressao.texto))
+        if self.registro is not None:
+            self.registro.aviso(condicao.id, mu, ativa, condicao.expressao.texto)
         self.mudou.set()
 
     # ---- consultas -----------------------------------------------------------
