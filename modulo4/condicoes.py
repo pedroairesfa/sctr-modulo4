@@ -1,0 +1,243 @@
+"""Condições do usuário: cada uma é uma thread independente (requisito do professor).
+
+A thread dorme até a tabela de valores avisar que chegou dado novo, avalia a
+expressão para cada MU alvo e compara com o estado anterior. Só a mudança de
+estado gera aviso ("<ID> condição atendida!") e conta como evento.
+"""
+import json
+import os
+import queue
+import threading
+import time
+
+from .expressao import SUFIXOS, analisar, avaliar
+
+TODAS = "*"                 # alvo "cada MU, avaliada separadamente"
+SEM_MU = "-"                # rótulo quando a condição só usa campos com escopo
+ESPERA_SEM_DADOS_S = 0.25   # reavalia mesmo sem pacote novo (pega MU que calou)
+
+
+def texto_do_aviso(aviso):
+    hora, id_, mu, ativa, _ = aviso
+    onde = "" if mu == SEM_MU else " (%s)" % mu
+    relogio = time.strftime("%H:%M:%S", time.localtime(hora))
+    if ativa:
+        return "%s  %s condição atendida!%s" % (relogio, id_, onde)
+    return "%s  %s deixou de ser atendida%s" % (relogio, id_, onde)
+
+
+class Condicao(threading.Thread):
+    def __init__(self, id_, texto, alvo, tabela, ao_mudar, intervalo_min_s=0.005):
+        super().__init__(name="T_COND_%s" % id_, daemon=True)
+        self.id = id_
+        self.expressao = analisar(texto)
+        self.alvo = alvo
+        self.tabela = tabela
+        self.ao_mudar = ao_mudar                # chamado fora das travas
+        self.intervalo_min_s = intervalo_min_s
+        self._acordar = threading.Event()
+        self._parar = threading.Event()
+        self._trava = threading.Lock()
+        self._estados = {}          # MU -> True / False / None (sem dados)
+        self._no_periodo = set()    # MUs que atenderam desde o último relatório
+        self._eventos = 0
+        self._eventos_por_mu = {}
+        self._ultima_mudanca = None # hora (epoch) da última ativação/desativação
+        self.avaliacoes = 0
+        self.erro = None            # última exceção inesperada, para diagnóstico
+
+    def parar(self):
+        self._parar.set()
+        self._acordar.set()
+
+    def run(self):
+        self.tabela.registrar_ouvinte(self._acordar)
+        try:
+            while not self._parar.is_set():
+                self._acordar.wait(ESPERA_SEM_DADOS_S)
+                if self._parar.is_set():
+                    break
+                self._acordar.clear()
+                inicio = time.monotonic()
+                try:
+                    self.avaliar_agora()
+                    self.erro = None
+                except Exception as erro:   # a thread da condição não pode morrer
+                    self.erro = repr(erro)
+                # Limita a taxa: num evento chegam 1280 pacotes/s por MU.
+                resto = self.intervalo_min_s - (time.monotonic() - inicio)
+                if resto > 0:
+                    self._parar.wait(resto)
+        finally:
+            self.tabela.remover_ouvinte(self._acordar)
+
+    def _alvos(self):
+        if self.alvo != TODAS:
+            return [self.alvo]
+        return self.tabela.mus() if self.expressao.tem_campo_livre else [SEM_MU]
+
+    def avaliar_agora(self):
+        """Uma passada de avaliação. Pública para os testes chamarem sem thread."""
+        with self.tabela.trava:     # leitura coerente: nenhum pacote entra no meio
+            resultados = {}
+            for mu in self._alvos():
+                resultados[mu] = avaliar(
+                    self.expressao.arvore,
+                    lambda escopo, nome, mu=mu: self.tabela.valor(escopo or mu, nome))
+        mudancas = []
+        with self._trava:
+            self.avaliacoes += 1
+            for mu, resultado in resultados.items():
+                antes = self._estados.get(mu)
+                self._estados[mu] = resultado
+                ativa = resultado is True
+                if ativa == (antes is True):
+                    continue
+                self._ultima_mudanca = time.time()
+                if ativa:
+                    self._eventos += 1
+                    self._eventos_por_mu[mu] = self._eventos_por_mu.get(mu, 0) + 1
+                    self._no_periodo.add(mu)
+                mudancas.append((mu, ativa))
+        for mu, ativa in mudancas:
+            self.ao_mudar(self, mu, ativa)
+
+    def resumo(self):
+        with self._trava:
+            return {
+                "id": self.id,
+                "expressao": self.expressao.texto,
+                "alvo": self.alvo,
+                "estados": dict(self._estados),
+                "eventos": self._eventos,
+                "eventos_por_mu": dict(self._eventos_por_mu),
+                "ultima_mudanca": self._ultima_mudanca,
+            }
+
+    def atendidas_no_periodo(self):
+        """MUs que atendem agora ou atenderam desde a última chamada."""
+        with self._trava:
+            mus = {mu for mu, estado in self._estados.items() if estado is True}
+            mus |= self._no_periodo
+            self._no_periodo = set()
+        return sorted(mus)
+
+
+class GerenciadorCondicoes:
+    """Cria, remove, persiste e resume as condições."""
+
+    def __init__(self, tabela, arquivo=None, intervalo_min_s=0.005):
+        self.tabela = tabela
+        self.arquivo = arquivo
+        self.intervalo_min_s = intervalo_min_s
+        self._trava = threading.Lock()
+        self._condicoes = {}                # id -> Condicao (ordem de criação)
+        self._eventos_total = 0
+        self._eventos_por_mu = {}
+        self.avisos = queue.Queue()         # (hora, id, mu, ativa, expressão) para a interface
+        self.mudou = threading.Event()      # acorda a thread de relatório
+
+    def adicionar(self, id_, texto, alvo=TODAS, salvar=True):
+        id_ = str(id_).strip()
+        alvo = (alvo or TODAS).strip() or TODAS
+        if not id_:
+            raise ValueError("a condição precisa de um ID")
+        with self._trava:
+            if id_ in self._condicoes:
+                raise ValueError("já existe uma condição com o ID %s" % id_)
+            condicao = Condicao(id_, texto, alvo, self.tabela, self._mudou, self.intervalo_min_s)
+            for _, nome in condicao.expressao.campos:
+                base, _, sufixo = nome.rpartition("_")
+                if base and sufixo in SUFIXOS:
+                    self.tabela.registrar_agregado(base)
+            self._condicoes[id_] = condicao
+        condicao.start()
+        self.mudou.set()
+        if salvar:
+            self.salvar()
+        return condicao
+
+    def remover(self, id_, salvar=True):
+        with self._trava:
+            condicao = self._condicoes.pop(id_, None)
+        if condicao is None:
+            return False
+        condicao.parar()
+        condicao.join(timeout=2.0)
+        self.mudou.set()
+        if salvar:
+            self.salvar()
+        return True
+
+    def parar(self):
+        with self._trava:
+            condicoes = list(self._condicoes.values())
+        for condicao in condicoes:
+            condicao.parar()
+        for condicao in condicoes:
+            condicao.join(timeout=2.0)
+
+    def _mudou(self, condicao, mu, ativa):
+        if ativa:
+            with self._trava:
+                self._eventos_total += 1
+                self._eventos_por_mu[mu] = self._eventos_por_mu.get(mu, 0) + 1
+        self.avisos.put((time.time(), condicao.id, mu, ativa, condicao.expressao.texto))
+        self.mudou.set()
+
+    # ---- consultas -----------------------------------------------------------
+
+    def quantidade(self):
+        with self._trava:
+            return len(self._condicoes)
+
+    def resumo(self):
+        with self._trava:
+            condicoes = list(self._condicoes.values())
+        return [c.resumo() for c in condicoes]
+
+    def contadores(self):
+        """(eventos no total, eventos por MU) desde a partida."""
+        with self._trava:
+            return self._eventos_total, dict(self._eventos_por_mu)
+
+    def atendidas_no_periodo(self):
+        """Lista de (id, expressão, MUs) para o relatório; zera o período."""
+        with self._trava:
+            condicoes = list(self._condicoes.values())
+        saida = []
+        for condicao in condicoes:
+            mus = condicao.atendidas_no_periodo()
+            if mus:
+                saida.append((condicao.id, condicao.expressao.texto, mus))
+        return saida
+
+    # ---- persistência --------------------------------------------------------
+
+    def salvar(self):
+        if not self.arquivo:
+            return
+        with self._trava:
+            dados = [{"id": c.id, "expressao": c.expressao.texto, "alvo": c.alvo}
+                     for c in self._condicoes.values()]
+        temporario = self.arquivo + ".tmp"
+        with open(temporario, "w", encoding="utf-8") as arquivo:
+            json.dump(dados, arquivo, ensure_ascii=False, indent=2)
+        os.replace(temporario, self.arquivo)
+
+    def carregar(self):
+        """Recria as condições salvas. Devolve a lista de erros (texto)."""
+        if not self.arquivo or not os.path.exists(self.arquivo):
+            return []
+        erros = []
+        try:
+            with open(self.arquivo, encoding="utf-8") as arquivo:
+                dados = json.load(arquivo)
+        except (OSError, ValueError) as erro:
+            return ["não foi possível ler %s: %s" % (self.arquivo, erro)]
+        for item in dados if isinstance(dados, list) else []:
+            try:
+                self.adicionar(item["id"], item["expressao"], item.get("alvo", TODAS), salvar=False)
+            except (KeyError, TypeError, ValueError) as erro:
+                erros.append("condição ignorada (%s): %s" % (item, erro))
+        return erros

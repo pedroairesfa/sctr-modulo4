@@ -1,0 +1,276 @@
+"""Interface gráfica (tkinter, biblioteca padrão).
+
+A janela nunca é tocada pelas outras threads: a cada 100 ms ela mesma consulta
+o estado (condições, MUs, contadores) e esvazia a fila de avisos.
+"""
+import queue
+import time
+import tkinter as tk
+from tkinter import ttk
+
+from .condicoes import SEM_MU, TODAS, texto_do_aviso
+from .expressao import ErroExpressao
+from .sistema import cabecalho, resumo_rede
+
+PERIODO_TELA_MS = 100
+MAX_AVISOS = 500
+ROTULO_TODAS = "* (cada MU)"
+AJUDA = ("Exemplo: Ia > 15 A && Ic,min > 3 A && trip        Operadores: > < >= <= = !=  &&  ||  !  ( )\n"
+         "Campos: Ia Ib Ic trip trip50 trip51 evento erro, ou qualquer campo do JSON (rmsRapido_A, estado...)\n"
+         "Sufixos: ,min ,max ,med (janela de 1 s)        Campo de outra MU: MU-02.Ia")
+
+
+def texto_estado(estados):
+    """Resume o estado por MU de uma condição em (texto, atendida?)."""
+    ativas = sorted(mu for mu, valor in estados.items() if valor is True)
+    if ativas:
+        onde = "" if ativas == [SEM_MU] else " (%s)" % ", ".join(ativas)
+        return "ATENDIDA" + onde, True
+    if any(valor is False for valor in estados.values()):
+        return "não atendida", False
+    return "sem dados", False
+
+
+def numero(valor):
+    if isinstance(valor, bool) or not isinstance(valor, (int, float)):
+        return "—"
+    return ("%.3f" % valor).replace(".", ",")
+
+
+class Janela:
+    def __init__(self, raiz, sistema):
+        self.raiz = raiz
+        self.sistema = sistema
+        self._recebidos_antes = 0
+        self._instante_antes = time.monotonic()
+        self._taxa = 0.0
+        raiz.title("Módulo 4 – Filtragem de parâmetros e eventos em tempo real")
+        raiz.geometry("1000x640")
+        raiz.minsize(820, 520)
+        self._montar()
+        for aviso in sistema.avisos_partida:
+            self._incluir_aviso("aviso: " + aviso, False)
+        self.tique()
+
+    # ---- montagem ------------------------------------------------------------
+
+    def _montar(self):
+        raiz = self.raiz
+        raiz.columnconfigure(0, weight=1)
+        raiz.rowconfigure(1, weight=3)
+        raiz.rowconfigure(2, weight=2)
+
+        nova = ttk.LabelFrame(raiz, text="Nova condição")
+        nova.grid(row=0, column=0, sticky="ew", padx=8, pady=(8, 4))
+        nova.columnconfigure(5, weight=1)
+        ttk.Label(nova, text="ID").grid(row=0, column=0, padx=(8, 2), pady=6)
+        self.campo_id = ttk.Entry(nova, width=10)
+        self.campo_id.grid(row=0, column=1, padx=2)
+        ttk.Label(nova, text="MU alvo").grid(row=0, column=2, padx=(10, 2))
+        self.campo_alvo = ttk.Combobox(nova, width=14, values=[ROTULO_TODAS])
+        self.campo_alvo.set(ROTULO_TODAS)
+        self.campo_alvo.grid(row=0, column=3, padx=2)
+        ttk.Label(nova, text="Condição").grid(row=0, column=4, padx=(10, 2))
+        self.campo_expressao = ttk.Entry(nova)
+        self.campo_expressao.grid(row=0, column=5, sticky="ew", padx=2)
+        self.campo_expressao.bind("<Return>", lambda _evento: self.adicionar())
+        ttk.Button(nova, text="Adicionar", command=self.adicionar).grid(row=0, column=6, padx=8)
+        ttk.Label(nova, text=AJUDA, foreground="#555555", justify="left").grid(
+            row=1, column=0, columnspan=7, sticky="w", padx=8)
+        self.rotulo_erro = ttk.Label(nova, text="", foreground="#b00020")
+        self.rotulo_erro.grid(row=2, column=0, columnspan=7, sticky="w", padx=8, pady=(0, 4))
+
+        quadro = ttk.LabelFrame(raiz, text="Condições (uma thread cada)")
+        quadro.grid(row=1, column=0, sticky="nsew", padx=8, pady=4)
+        quadro.columnconfigure(0, weight=1)
+        quadro.rowconfigure(0, weight=1)
+        colunas = (("id", "ID", 70), ("alvo", "MU alvo", 90), ("expressao", "Condição", 380),
+                   ("estado", "Estado", 200), ("eventos", "Eventos", 70), ("mudanca", "Última mudança", 110))
+        self.arvore = ttk.Treeview(quadro, columns=[c[0] for c in colunas], show="headings", height=8)
+        for nome, titulo, largura in colunas:
+            self.arvore.heading(nome, text=titulo)
+            self.arvore.column(nome, width=largura, anchor="w", stretch=(nome == "expressao"))
+        self.arvore.tag_configure("atendida", background="#f6c7c7")
+        self.arvore.grid(row=0, column=0, sticky="nsew", padx=(6, 0), pady=6)
+        barra = ttk.Scrollbar(quadro, orient="vertical", command=self.arvore.yview)
+        barra.grid(row=0, column=1, sticky="ns", pady=6)
+        self.arvore.configure(yscrollcommand=barra.set)
+        ttk.Button(quadro, text="Remover selecionada", command=self.remover).grid(
+            row=1, column=0, sticky="w", padx=6, pady=(0, 6))
+
+        baixo = ttk.Frame(raiz)
+        baixo.grid(row=2, column=0, sticky="nsew", padx=8, pady=4)
+        baixo.columnconfigure(0, weight=3)
+        baixo.columnconfigure(1, weight=2)
+        baixo.rowconfigure(0, weight=1)
+
+        avisos = ttk.LabelFrame(baixo, text="Avisos")
+        avisos.grid(row=0, column=0, sticky="nsew", padx=(0, 4))
+        avisos.columnconfigure(0, weight=1)
+        avisos.rowconfigure(0, weight=1)
+        self.lista = tk.Listbox(avisos, activestyle="none")
+        self.lista.grid(row=0, column=0, sticky="nsew", padx=(6, 0), pady=6)
+        barra = ttk.Scrollbar(avisos, orient="vertical", command=self.lista.yview)
+        barra.grid(row=0, column=1, sticky="ns", pady=6)
+        self.lista.configure(yscrollcommand=barra.set)
+
+        abas = ttk.Notebook(baixo)
+        abas.grid(row=0, column=1, sticky="nsew", padx=(4, 0))
+        mus = ttk.Frame(abas)
+        abas.add(mus, text="MUs conhecidas")
+        mus.columnconfigure(0, weight=1)
+        mus.rowconfigure(0, weight=1)
+        colunas = (("mu", "MU", 70), ("estado", "Estado", 90), ("ia", "Ia (A)", 60), ("ib", "Ib (A)", 60),
+                   ("ic", "Ic (A)", 60), ("trip", "Trip", 40), ("eventos", "Eventos", 60), ("perdidos", "Perdidos", 65))
+        self.arvore_mus = ttk.Treeview(mus, columns=[c[0] for c in colunas], show="headings", height=6)
+        for nome, titulo, largura in colunas:
+            self.arvore_mus.heading(nome, text=titulo)
+            self.arvore_mus.column(nome, width=largura, anchor="w")
+        self.arvore_mus.tag_configure("calada", foreground="#888888")
+        self.arvore_mus.grid(row=0, column=0, sticky="nsew", padx=6, pady=6)
+
+        # Aba para a integração: de quais IPs está chegando o quê.
+        rede = ttk.Frame(abas)
+        abas.add(rede, text="Rede")
+        rede.columnconfigure(0, weight=1)
+        rede.rowconfigure(1, weight=1)
+        self.rotulo_rede = ttk.Label(rede, text="\n".join(cabecalho(self.sistema)), justify="left")
+        self.rotulo_rede.grid(row=0, column=0, sticky="w", padx=6, pady=(6, 0))
+        colunas = (("ip", "IP de origem", 110), ("pacotes", "Pacotes", 70), ("idade", "Último (s)", 70),
+                   ("tipos", "Tipos recebidos", 300))
+        self.arvore_rede = ttk.Treeview(rede, columns=[c[0] for c in colunas], show="headings", height=4)
+        for nome, titulo, largura in colunas:
+            self.arvore_rede.heading(nome, text=titulo)
+            self.arvore_rede.column(nome, width=largura, anchor="w", stretch=(nome == "tipos"))
+        self.arvore_rede.tag_configure("calada", foreground="#888888")
+        self.arvore_rede.grid(row=1, column=0, sticky="nsew", padx=6, pady=6)
+        self.rotulo_invalido = ttk.Label(rede, text="", foreground="#b00020", justify="left")
+        self.rotulo_invalido.grid(row=2, column=0, sticky="w", padx=6, pady=(0, 6))
+
+        self.barra_estado = ttk.Label(raiz, text="", anchor="w", relief="sunken")
+        self.barra_estado.grid(row=3, column=0, sticky="ew")
+
+    # ---- ações do usuário ----------------------------------------------------
+
+    def adicionar(self):
+        alvo = self.campo_alvo.get().strip()
+        if not alvo or alvo.startswith("*"):
+            alvo = TODAS
+        try:
+            self.sistema.condicoes.adicionar(self.campo_id.get(), self.campo_expressao.get(), alvo)
+        except (ErroExpressao, ValueError, OSError) as erro:
+            self.rotulo_erro.configure(text="Condição recusada: %s" % erro)
+            return
+        self.rotulo_erro.configure(text="")
+        self.campo_id.delete(0, "end")
+        self.campo_expressao.delete(0, "end")
+        self.atualizar_condicoes()
+
+    def remover(self):
+        for id_ in self.arvore.selection():
+            self.sistema.condicoes.remover(id_)
+        self.atualizar_condicoes()
+
+    # ---- atualização periódica -----------------------------------------------
+
+    def tique(self):
+        self.esvaziar_avisos()
+        self.atualizar_condicoes()
+        self.atualizar_mus()
+        self.atualizar_rede()
+        self.atualizar_barra()
+        self.raiz.after(PERIODO_TELA_MS, self.tique)
+
+    def _incluir_aviso(self, texto, destaque):
+        self.lista.insert(0, texto)
+        if destaque:
+            self.lista.itemconfigure(0, foreground="#b00020")
+        if self.lista.size() > MAX_AVISOS:
+            self.lista.delete(MAX_AVISOS, "end")
+
+    def esvaziar_avisos(self):
+        while True:
+            try:
+                aviso = self.sistema.condicoes.avisos.get_nowait()
+            except queue.Empty:
+                return
+            self._incluir_aviso(texto_do_aviso(aviso), aviso[3])
+
+    @staticmethod
+    def _sincronizar(arvore, linhas):
+        """linhas: {iid: (valores, tags)}. Atualiza sem recriar (mantém a seleção)."""
+        for iid in arvore.get_children():
+            if iid not in linhas:
+                arvore.delete(iid)
+        for iid, (valores, tags) in linhas.items():
+            if arvore.exists(iid):
+                arvore.item(iid, values=valores, tags=tags)
+            else:
+                arvore.insert("", "end", iid=iid, values=valores, tags=tags)
+
+    def atualizar_condicoes(self):
+        linhas = {}
+        for resumo in self.sistema.condicoes.resumo():
+            estado, atendida = texto_estado(resumo["estados"])
+            mudanca = resumo["ultima_mudanca"]
+            hora = time.strftime("%H:%M:%S", time.localtime(mudanca)) if mudanca else "—"
+            alvo = ROTULO_TODAS if resumo["alvo"] == TODAS else resumo["alvo"]
+            linhas[resumo["id"]] = ((resumo["id"], alvo, resumo["expressao"], estado, resumo["eventos"], hora),
+                                    ("atendida",) if atendida else ())
+        self._sincronizar(self.arvore, linhas)
+
+    def atualizar_mus(self):
+        tabela = self.sistema.tabela
+        _, eventos_por_mu = self.sistema.condicoes.contadores()
+        linhas = {}
+        for mu in tabela.mus():
+            campos = tabela.instantaneo(mu)
+            online = tabela.online(mu)
+            estado = {True: "ativa", False: "SEM COM.", None: "sem telemetria"}[online]
+            if online and campos.get("estado") in ("EVENTO", "ERRO"):
+                estado = campos["estado"]
+            perdidos = self.sistema.recepcao.por_mu.get(mu, {}).get("perdidos", 0)
+            medidas = [numero(campos.get(f)) if online else "—" for f in ("Ia", "Ib", "Ic")]
+            linhas[mu] = ((mu, estado, *medidas, "SIM" if campos.get("trip") else "não",
+                           eventos_por_mu.get(mu, 0), perdidos),
+                          ("calada",) if online is False else ())
+        self._sincronizar(self.arvore_mus, linhas)
+        self.campo_alvo.configure(values=[ROTULO_TODAS] + list(linhas))
+
+    def atualizar_rede(self):
+        linhas = {}
+        for ip, tipos, pacotes, idade in resumo_rede(self.sistema):
+            linhas[ip] = ((ip, pacotes, "%.1f" % idade, tipos), ("calada",) if idade > 2.0 else ())
+        self._sincronizar(self.arvore_rede, linhas)
+        invalido = self.sistema.recepcao.ultimo_invalido
+        if invalido:
+            self.rotulo_invalido.configure(text="Último pacote recusado, de %s: %r" % invalido)
+
+    def atualizar_barra(self):
+        sistema = self.sistema
+        agora = time.monotonic()
+        if agora - self._instante_antes >= 1.0:
+            recebidos = sistema.recepcao.recebidos
+            self._taxa = (recebidos - self._recebidos_antes) / (agora - self._instante_antes)
+            self._recebidos_antes, self._instante_antes = recebidos, agora
+        total, _ = sistema.condicoes.contadores()
+        rede = sistema.recepcao.erro_rede or sistema.relatorio.erro_rede
+        partes = [
+            "rede: " + ("FALHA (%s), tentando de novo" % rede if rede else "ok"),
+            "pacotes: %d (%.0f/s)" % (sistema.recepcao.recebidos, self._taxa),
+            "inválidos: %d" % sistema.recepcao.invalidos,
+            "eventos: %d" % total,
+            "relatório nº %d → %s" % (sistema.relatorio.sequencia, ", ".join(sistema.config["destinos_relatorio"])),
+            "escuta UDP: %s" % ", ".join(str(p) for p in sistema.recepcao.portas),
+        ]
+        self.barra_estado.configure(text="   │   ".join(partes))
+
+
+def abrir(sistema, duracao_s=None):
+    """Abre a janela e só volta quando ela fecha (ou depois de duracao_s)."""
+    raiz = tk.Tk()
+    janela = Janela(raiz, sistema)
+    if duracao_s is not None:
+        raiz.after(int(duracao_s * 1000), raiz.destroy)
+    raiz.mainloop()
+    return janela

@@ -1,0 +1,13 @@
+{
+  "porta_m1": 5004,
+  "porta_barramento": 8080,
+  "portas_extras": [],
+  "destinos_relatorio": ["255.255.255.255:8080"],
+  "periodo_relatorio_s": 0.5,
+  "timeout_mu_s": 1.0,
+  "janela_agregados_s": 1.0,
+  "intervalo_min_avaliacao_ms": 5,
+  "formato_id_mu": "MU-{:02d}",
+  "mapa_mcu_id": {},
+  "arquivo_condicoes": "condicoes.json"
+}
