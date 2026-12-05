@@ -63,7 +63,7 @@ class Janela:
         nova = ttk.LabelFrame(raiz, text="Nova condição")
         nova.grid(row=0, column=0, sticky="ew", padx=8, pady=(8, 4))
         nova.columnconfigure(5, weight=1)
-        ttk.Label(nova, text="ID").grid(row=0, column=0, padx=(8, 2), pady=6)
+        ttk.Label(nova, text="ID (número)").grid(row=0, column=0, padx=(8, 2), pady=6)
         self.campo_id = ttk.Entry(nova, width=10)
         self.campo_id.grid(row=0, column=1, padx=2)
         ttk.Label(nova, text="MU alvo").grid(row=0, column=2, padx=(10, 2))

@@ -3,7 +3,7 @@
     python -m modulo4                       interface gráfica
     python -m modulo4 --sem-gui             só terminal (avisos no stdout)
     python -m modulo4 --diagnostico         só terminal, com o resumo da rede a cada 2 s
-    python -m modulo4 --condicao "C1: Ia > 3 && trip"
+    python -m modulo4 --condicao "1: Ia > 3 && trip"
 """
 import argparse
 import queue

@@ -170,21 +170,21 @@ class TestCondicoes(unittest.TestCase):
         return saida
 
     def test_muda_de_estado_uma_vez_por_borda(self):
-        condicao = self.nova("C1", "Ia > 15 A")
+        condicao = self.nova("1", "Ia > 15 A")
         self.enviar(periodica("MU-01", 10, 1, 1))
         condicao.avaliar_agora()
         self.assertEqual(self.avisos(), [])
         self.enviar(periodica("MU-01", 20, 1, 1))
         condicao.avaliar_agora()
         condicao.avaliar_agora()                    # continua atendida: não repete o aviso
-        self.assertEqual(self.avisos(), [("C1", "MU-01", True)])
+        self.assertEqual(self.avisos(), [("1", "MU-01", True)])
         self.enviar(periodica("MU-01", 10, 1, 1))
         condicao.avaliar_agora()
-        self.assertEqual(self.avisos(), [("C1", "MU-01", False)])
+        self.assertEqual(self.avisos(), [("1", "MU-01", False)])
         self.assertEqual(condicao.resumo()["eventos"], 1)
 
     def test_cada_mu_e_avaliada_separadamente(self):
-        condicao = self.nova("C1", "Ia > 15")
+        condicao = self.nova("1", "Ia > 15")
         self.enviar(periodica("MU-01", 20, 1, 1))
         self.enviar(periodica("MU-02", 5, 1, 1))
         condicao.avaliar_agora()
@@ -194,8 +194,8 @@ class TestCondicoes(unittest.TestCase):
         self.assertEqual(self.gerenciador.contadores(), (2, {"MU-01": 1, "MU-02": 1}))
 
     def test_alvo_fixo_e_campo_de_outra_mu(self):
-        fixa = self.nova("C1", "Ia > 15", alvo="MU-02")
-        cruzada = self.nova("C2", "MU-01.Ia > MU-02.Ia")
+        fixa = self.nova("1", "Ia > 15", alvo="MU-02")
+        cruzada = self.nova("2", "MU-01.Ia > MU-02.Ia")
         self.enviar(periodica("MU-01", 20, 1, 1))
         self.enviar(periodica("MU-02", 5, 1, 1))
         fixa.avaliar_agora()
@@ -204,7 +204,7 @@ class TestCondicoes(unittest.TestCase):
         self.assertEqual(cruzada.resumo()["estados"], {SEM_MU: True})
 
     def test_corrente_do_modulo_1_com_trip_do_modulo_2(self):
-        condicao = self.nova("C1", "Ia > 15 A && trip")
+        condicao = self.nova("1", "Ia > 15 A && trip")
         self.enviar(periodica("MU-01", 20, 1, 1))
         condicao.avaliar_agora()
         self.assertEqual(condicao.resumo()["estados"], {"MU-01": False})
@@ -213,51 +213,52 @@ class TestCondicoes(unittest.TestCase):
         self.assertEqual(condicao.resumo()["estados"], {"MU-01": True})
         self.enviar(dict(TRIP, event="end", trip=False, result50=0))
         condicao.avaliar_agora()
-        self.assertEqual(self.avisos(), [("C1", "MU-01", True), ("C1", "MU-01", False)])
+        self.assertEqual(self.avisos(), [("1", "MU-01", True), ("1", "MU-01", False)])
 
     def test_evento_do_modulo_1_e_mu_calada(self):
-        condicao = self.nova("C1", "Ia > 5 && evento")
+        condicao = self.nova("1", "Ia > 5 && evento")
         self.enviar(EVENTO)
         condicao.avaliar_agora()
         self.assertEqual(condicao.resumo()["estados"], {"MU-01": True})
         self.relogio.agora += 2.0                   # a MU parou de enviar
         condicao.avaliar_agora()
         self.assertEqual(condicao.resumo()["estados"], {"MU-01": None})
-        self.assertEqual(self.avisos(), [("C1", "MU-01", True), ("C1", "MU-01", False)])
+        self.assertEqual(self.avisos(), [("1", "MU-01", True), ("1", "MU-01", False)])
 
     def test_id_repetido_vazio_e_expressao_invalida(self):
-        self.nova("C1", "Ia > 1")
-        for id_, texto in (("C1", "Ia > 2"), ("", "Ia > 2"), ("C9", "Ia >")):
+        self.nova("1", "Ia > 1")
+        for id_, texto in (("1", "Ia > 2"), ("01", "Ia > 2"), ("", "Ia > 2"), ("C9", "Ia > 2"),
+                           ("-1", "Ia > 2"), ("1.5", "Ia > 2"), ("²", "Ia > 2"), ("9", "Ia >")):
             with self.assertRaises(ValueError):
                 self.gerenciador.adicionar(id_, texto)
         self.assertEqual(self.gerenciador.quantidade(), 1)
-        self.assertTrue(self.gerenciador.remover("C1"))
-        self.assertFalse(self.gerenciador.remover("C1"))
+        self.assertTrue(self.gerenciador.remover("1"))
+        self.assertFalse(self.gerenciador.remover("1"))
 
     def test_condicoes_voltam_do_arquivo(self):
         with tempfile.TemporaryDirectory() as pasta:
             arquivo = os.path.join(pasta, "condicoes.json")
             primeiro = GerenciadorCondicoes(self.tabela, arquivo)
-            primeiro.adicionar("C1", "Ia > 15 A && trip")
-            primeiro.adicionar("C2", "Ic,max > 4", alvo="MU-02")
-            primeiro.adicionar("C3", "Ib > 1")
-            primeiro.remover("C3")
+            primeiro.adicionar("1", "Ia > 15 A && trip")
+            primeiro.adicionar("2", "Ic,max > 4", alvo="MU-02")
+            primeiro.adicionar("3", "Ib > 1")
+            primeiro.remover("3")
             primeiro.parar()
             segundo = GerenciadorCondicoes(self.tabela, arquivo)
             self.addCleanup(segundo.parar)
             self.assertEqual(segundo.carregar(), [])
             self.assertEqual([(r["id"], r["expressao"], r["alvo"]) for r in segundo.resumo()],
-                             [("C1", "Ia > 15 A && trip", "*"), ("C2", "Ic,max > 4", "MU-02")])
+                             [("1", "Ia > 15 A && trip", "*"), ("2", "Ic,max > 4", "MU-02")])
             with open(arquivo, "w", encoding="utf-8") as estragado:
-                estragado.write('[{"id": "C1", "expressao": "Ia >"}, {"id": "C2"}]')
+                estragado.write('[{"id": "1", "expressao": "Ia >"}, {"id": "2"}]')
             terceiro = GerenciadorCondicoes(self.tabela, arquivo)
             self.addCleanup(terceiro.parar)
             self.assertEqual(len(terceiro.carregar()), 2)
             self.assertEqual(terceiro.quantidade(), 0)
 
     def test_relatorio_tem_os_campos_do_modulo_3(self):
-        condicao = self.nova("7", "Ia > 15")
-        self.nova("C2", "Ib > 99")
+        condicao = self.nova("07", "Ia > 15")
+        self.nova("2", "Ib > 99")
         relatorio = ThreadRelatorio(self.gerenciador, ["127.0.0.1:9"])
         self.enviar(periodica("MU-01", 20, 1, 1))
         condicao.avaliar_agora()
@@ -292,7 +293,7 @@ class TestPontaAPonta(unittest.TestCase):
         rx.start()
         self.assertTrue(rx.pronta.wait(3.0))
         porta_m1, porta_barramento = rx.portas_reais
-        gerenciador.adicionar("C1", "Ia > 15 A && trip")
+        gerenciador.adicionar("1", "Ia > 15 A && trip")
         relatorio.start()
         self.addCleanup(lambda: (relatorio.parar(), gerenciador.parar(), rx.parar(),
                                  relatorio.join(2.0), rx.join(2.0)))
@@ -314,9 +315,9 @@ class TestPontaAPonta(unittest.TestCase):
                 break
         self.assertTrue(relatorios, "nenhum relatório chegou")
         self.assertEqual(relatorios[-1]["condicoesAtendidas"],
-                         [{"idCondicao": "C1", "descricao": "Ia > 15 A && trip", "mus": ["MU-01"]}])
+                         [{"idCondicao": 1, "descricao": "Ia > 15 A && trip", "mus": ["MU-01"]}])
         aviso = gerenciador.avisos.get(timeout=1.0)
-        self.assertEqual(aviso[1:4], ("C1", "MU-01", True))
+        self.assertEqual(aviso[1:4], ("1", "MU-01", True))
 
 
 if __name__ == "__main__":

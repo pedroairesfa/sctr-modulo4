@@ -3,7 +3,7 @@
 Projeto da disciplina Sistemas Computacionais em Tempo Real (FEELT/UFU), parte de um sistema
 supervisório de subestação dividido em seis módulos.
 
-O usuário cadastra condições parecidas com uma query, cada uma com um ID, sobre os dados que
+O usuário cadastra condições parecidas com uma query, cada uma com um ID numérico, sobre os dados que
 circulam na rede. Quando uma condição passa a valer, a interface mostra `<ID> condição atendida!`, e
 um relatório é enviado ao Módulo 3 (IHM).
 
@@ -76,7 +76,7 @@ Relatório enviado:
 
 ```json
 {"tipo":"RELATORIO_M4","sequencia":15,"timestampMs":1796496341000,"qtdCondicoes":3,
- "condicoesAtendidas":[{"idCondicao":"C1","descricao":"Ia > 3 A","mus":["MU-01"]}],
+ "condicoesAtendidas":[{"idCondicao":1,"descricao":"Ia > 3 A","mus":["MU-01"]}],
  "eventosTotal":3,"eventosPorMU":{"MU-01":3}}
 ```
 

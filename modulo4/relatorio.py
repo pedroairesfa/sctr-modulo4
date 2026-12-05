@@ -6,7 +6,7 @@ condição muda de estado sai um relatório extra na hora, sem esperar o períod
 
 Formato (tabela 3.4.9 do TR-03 e modulo3/recepcao.py):
     tipo, sequencia, timestampMs, qtdCondicoes,
-    condicoesAtendidas: [{idCondicao, descricao, mus}]
+    condicoesAtendidas: [{idCondicao (inteiro), descricao, mus}]
 Os campos eventosTotal e eventosPorMU são extras; o Módulo 3 os ignora.
 """
 import json
@@ -56,7 +56,7 @@ class ThreadRelatorio(threading.Thread):
             "timestampMs": int(time.time() * 1000),
             "qtdCondicoes": self.gerenciador.quantidade(),
             "condicoesAtendidas": [
-                {"idCondicao": int(id_) if id_.isdigit() else id_, "descricao": texto, "mus": mus}
+                {"idCondicao": int(id_), "descricao": texto, "mus": mus}
                 for id_, texto, mus in self.gerenciador.atendidas_no_periodo()
             ],
             "eventosTotal": total,

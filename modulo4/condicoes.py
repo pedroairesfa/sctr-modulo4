@@ -138,10 +138,13 @@ class GerenciadorCondicoes:
         self.mudou = threading.Event()      # acorda a thread de relatório
 
     def adicionar(self, id_, texto, alvo=TODAS, salvar=True):
-        id_ = str(id_).strip()
+        texto_id = str(id_).strip()
         alvo = (alvo or TODAS).strip() or TODAS
-        if not id_:
+        if not texto_id:
             raise ValueError("a condição precisa de um ID")
+        if not (texto_id.isascii() and texto_id.isdigit()):
+            raise ValueError("o ID deve ser um número inteiro (ex.: 1, 2, 3), não %r" % texto_id)
+        id_ = str(int(texto_id))           # "01" e "1" são o mesmo ID
         with self._trava:
             if id_ in self._condicoes:
                 raise ValueError("já existe uma condição com o ID %s" % id_)
