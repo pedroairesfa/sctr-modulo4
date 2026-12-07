@@ -39,6 +39,8 @@ python -m unittest                                 # testes
 ```
 
 O ID de cada condição é atribuído na criação (1, 2, 3...) e não é reaproveitado depois de uma remoção.
+"Editar selecionada" (ou dois cliques na linha) carrega a condição no formulário; ao salvar, ela mantém
+o ID e a posição, e a contagem de eventos recomeça. Uma alteração inválida é recusada e a antiga continua.
 Marcando "Tocar som" no cadastro, a condição toca o alerta do sistema quando passa a ser atendida.
 As condições ficam salvas em `condicoes.json`, com ID e opção de som, e voltam na próxima execução.
 
