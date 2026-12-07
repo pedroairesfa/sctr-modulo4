@@ -29,6 +29,9 @@ EVENTO = json.loads(
 TRIP = json.loads(
     '{"tipo":"protection_event","mcu_id":1,"ts":1733300000123,"function":50,"event":"start","trip":true,'
     '"result50":1,"result51":0,"current":812.5,"seq":0}')
+# Formato recebido do Módulo 6 no ensaio de 07/12/2026.
+CHAVE = json.loads('{"tipo":"EST_CHAVE","idChave":"CH-01","estado":"FECHADA","bloqueadaTrip":false,'
+                   '"idRequisicao":7,"timestampMs":1192760}')
 # Campos que modulo3/recepcao.py exige no RELATORIO_M4.
 OBRIGATORIOS_M3 = ["sequencia", "timestampMs", "qtdCondicoes", "condicoesAtendidas"]
 
@@ -77,7 +80,7 @@ class TestNormalizar(unittest.TestCase):
     def test_outros_modulos_e_lixo(self):
         chave = {"tipo": "EST_CHAVE", "idChave": "CH-03", "estado": "ABERTA", "idRequisicao": 0, "timestampMs": 1}
         escopo, tipo, campos, _ = normalizar(chave)
-        self.assertEqual((escopo, tipo, campos["estado"]), ("CH-03", "outro", "ABERTA"))
+        self.assertEqual((escopo, tipo, campos["estado"]), ("CH-03", "chave", "ABERTA"))
         self.assertEqual(normalizar({"tipo": "ALARME_CEP", "idAlarme": 7})[0], "ALARME_CEP")
         self.assertIsNone(normalizar({"tipo": "RELATORIO_M4", "sequencia": 1}))
         self.assertIsNone(normalizar({"id": 1, "current": 3}))
@@ -151,14 +154,15 @@ class TestCondicoes(unittest.TestCase):
         self.tabela = TabelaValores(relogio=self.relogio)
         self.rx = ThreadRecepcao(self.tabela, [])
         self.gerenciador = GerenciadorCondicoes(self.tabela)
+        self.gerenciador.relogio = self.relogio
         self.addCleanup(self.gerenciador.parar)
 
     def enviar(self, pacote):
         self.rx.tratar(json.dumps(pacote).encode())
 
-    def nova(self, id_, texto, alvo="*"):
+    def nova(self, id_, texto, alvo="*", atraso_ms=0):
         """Cria a condição com o ID pedido (os testes conferem os avisos por ID)."""
-        condicao = self.gerenciador.adicionar(texto, alvo, id_=id_)
+        condicao = self.gerenciador.adicionar(texto, alvo, id_=id_, atraso_ms=atraso_ms)
         condicao.parar()            # a thread sai; o teste avalia passo a passo
         condicao.join(2.0)
         return condicao
@@ -250,6 +254,94 @@ class TestCondicoes(unittest.TestCase):
             self.gerenciador.adicionar("Ia >")              # expressão inválida não gasta ID
         self.assertEqual(self.gerenciador.adicionar("Ia > 3").id, "12")
 
+    def test_atraso_exige_condicao_verdadeira_sem_parar(self):
+        condicao = self.nova("1", "Ia > 50 A", atraso_ms=200)
+        self.enviar(periodica("MU-01", 80, 1, 1))
+        condicao.avaliar_agora()
+        self.assertEqual(condicao.resumo()["estados"], {"MU-01": False})
+        self.assertEqual(condicao.resumo()["aguardando"], ["MU-01"])
+        self.relogio.agora += 0.15
+        self.enviar(periodica("MU-01", 1, 1, 1, 2))      # caiu antes dos 200 ms: zera a contagem
+        condicao.avaliar_agora()
+        self.assertEqual(condicao.resumo()["aguardando"], [])
+        self.enviar(periodica("MU-01", 80, 1, 1, 3))
+        condicao.avaliar_agora()
+        self.relogio.agora += 0.19
+        self.enviar(periodica("MU-01", 80, 1, 1, 4))
+        condicao.avaliar_agora()
+        self.assertEqual(self.avisos(), [])
+        self.relogio.agora += 0.02                     # 210 ms verdadeira sem parar
+        self.enviar(periodica("MU-01", 80, 1, 1, 5))
+        condicao.avaliar_agora()
+        self.assertEqual(self.avisos(), [("1", "MU-01", True)])
+        self.enviar(periodica("MU-01", 1, 1, 1, 6))      # a desativação não espera
+        condicao.avaliar_agora()
+        self.assertEqual(self.avisos(), [("1", "MU-01", False)])
+        with self.assertRaises(ValueError):
+            self.gerenciador.adicionar("Ia > 1", atraso_ms=-5)
+
+    def test_atraso_confirma_sem_pacote_novo(self):
+        """A thread acorda sozinha no fim do atraso (a chave pode ficar calada entre pacotes)."""
+        condicao = self.gerenciador.adicionar("Ia > 50 A", atraso_ms=100)
+        self.gerenciador.relogio = time.monotonic
+        condicao._relogio = time.monotonic
+        self.tabela._relogio = time.monotonic
+        self.enviar(periodica("MU-01", 80, 1, 1))     # um pacote só
+        aviso = self.gerenciador.avisos.get(timeout=2.0)
+        self.assertEqual(aviso[1:4], (condicao.id, "MU-01", True))
+
+    def test_condicoes_de_chave_do_modulo_6(self):
+        aberta = self.nova("1", 'CH-01.estado == "ABERTA"')
+        falha = self.nova("2", 'MU-01.trip && CH-01.estado == "FECHADA"', atraso_ms=200)
+        sem_trip = self.nova("3", 'CH-01.estado == "ABERTA" && !MU-01.trip')
+        todas = (aberta, falha, sem_trip)
+
+        def passo(segundos=0.0):
+            self.relogio.agora += segundos
+            self.enviar(periodica("MU-01", 2.3, 2.3, 2.3))
+            for condicao in todas:
+                condicao.avaliar_agora()
+
+        self.enviar(CHAVE)
+        passo()
+        self.assertEqual(self.avisos(), [])
+        # Trip normal: a chave abre em 80 ms, antes do atraso; não há falha de abertura.
+        self.enviar(TRIP)
+        passo(0.05)
+        self.enviar(dict(CHAVE, estado="ABERTA", bloqueadaTrip=True))
+        passo(0.08)
+        self.assertEqual(self.avisos(), [("1", "-", True)])
+        # Fim do trip com a chave ainda aberta: abertura sem trip.
+        self.enviar(dict(TRIP, event="end", trip=False, result50=0))
+        passo(0.5)
+        self.assertEqual(self.avisos(), [("3", "-", True)])
+        # Chave fechada de novo e novo trip que ela não obedece: falha de abertura após 200 ms.
+        self.enviar(dict(CHAVE, bloqueadaTrip=False))
+        passo()
+        self.assertEqual(self.avisos(), [("1", "-", False), ("3", "-", False)])
+        self.enviar(TRIP)
+        passo(0.1)                                   # trip chegou; a chave segue FECHADA
+        self.enviar(CHAVE)
+        passo(0.15)                                  # 150 ms: ainda dentro do atraso
+        self.assertEqual(self.avisos(), [])
+        self.enviar(CHAVE)
+        passo(0.1)                                   # 250 ms sem abrir: falha de abertura
+        self.assertEqual(self.avisos(), [("2", "-", True)])
+
+    def test_chave_calada_fica_desconhecida(self):
+        aberta = self.nova("1", 'CH-01.estado == "ABERTA"')
+        self.enviar(dict(CHAVE, estado="ABERTA"))
+        aberta.avaliar_agora()
+        self.assertEqual(self.tabela.chaves(), ["CH-01"])
+        self.assertEqual(self.tabela.mus(), [])
+        self.relogio.agora += 2.5                     # menos de 3 s: ainda vale
+        aberta.avaliar_agora()
+        self.assertEqual(aberta.resumo()["estados"], {"-": True})
+        self.relogio.agora += 1.0                     # 3,5 s sem EST_CHAVE
+        aberta.avaliar_agora()
+        self.assertEqual(aberta.resumo()["estados"], {"-": None})
+        self.assertIs(self.tabela.online("CH-01"), False)
+
     def test_som_marcado_por_condicao(self):
         com = self.gerenciador.adicionar("Ia > 1", som=True)
         sem = self.gerenciador.adicionar("Ib > 1")
@@ -263,15 +355,15 @@ class TestCondicoes(unittest.TestCase):
             arquivo = os.path.join(pasta, "condicoes.json")
             primeiro = GerenciadorCondicoes(self.tabela, arquivo)
             primeiro.adicionar("Ia > 15 A && trip", som=True)
-            primeiro.adicionar("Ic,max > 4", alvo="MU-02")
+            primeiro.adicionar("Ic,max > 4", alvo="MU-02", atraso_ms=250)
             primeiro.adicionar("Ib > 1")
             primeiro.remover("3")
             primeiro.parar()
             segundo = GerenciadorCondicoes(self.tabela, arquivo)
             self.addCleanup(segundo.parar)
             self.assertEqual(segundo.carregar(), [])
-            self.assertEqual([(r["id"], r["expressao"], r["alvo"], r["som"]) for r in segundo.resumo()],
-                             [("1", "Ia > 15 A && trip", "*", True), ("2", "Ic,max > 4", "MU-02", False)])
+            self.assertEqual([(r["id"], r["expressao"], r["alvo"], r["som"], r["atraso_ms"]) for r in segundo.resumo()],
+                             [("1", "Ia > 15 A && trip", "*", True, 0), ("2", "Ic,max > 4", "MU-02", False, 250)])
             self.assertEqual(segundo.adicionar("Ia > 9", salvar=False).id, "3")
             with open(arquivo, "w", encoding="utf-8") as estragado:
                 estragado.write('[{"id": "1", "expressao": "Ia >"}, {"id": "2"}]')

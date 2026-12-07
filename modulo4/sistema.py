@@ -18,6 +18,7 @@ PADRAO = {
     "destinos_relatorio": ["255.255.255.255:8080"],
     "periodo_relatorio_s": 0.5,
     "timeout_mu_s": 1.0,                # MU sem telemetria por esse tempo: campos desconhecidos
+    "timeout_chave_s": 3.0,             # chave do Módulo 6 sem EST_CHAVE por esse tempo: idem
     "janela_agregados_s": 1.0,          # janela de _min, _max e _med
     "intervalo_min_avaliacao_ms": 5,
     "formato_id_mu": "MU-{:02d}",       # mcu_id 1 do Módulo 2 -> "MU-01"
@@ -44,7 +45,8 @@ class Sistema:
     def __init__(self, config):
         self.config = config
         self.avisos_partida = []
-        self.tabela = TabelaValores(config["janela_agregados_s"], config["timeout_mu_s"])
+        self.tabela = TabelaValores(config["janela_agregados_s"], config["timeout_mu_s"],
+                                    timeout_chave_s=config["timeout_chave_s"])
         barramento = [config["porta_barramento"]] + list(config["portas_extras"])
         self.recepcao = ThreadRecepcao(
             self.tabela, [config["porta_m1"]] + barramento, portas_compartilhadas=barramento,

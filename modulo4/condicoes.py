@@ -27,12 +27,21 @@ def texto_do_aviso(aviso):
 
 
 class Condicao(threading.Thread):
-    def __init__(self, id_, texto, alvo, tabela, ao_mudar, intervalo_min_s=0.005, som=False):
+    def __init__(self, id_, texto, alvo, tabela, ao_mudar, intervalo_min_s=0.005, som=False, atraso_ms=0,
+                 relogio=time.monotonic):
         super().__init__(name="T_COND_%s" % id_, daemon=True)
         self.id = id_
         self.expressao = analisar(texto)
         self.alvo = alvo
         self.som = bool(som)          # tocar um som quando a condição passa a ser atendida
+        atraso_ms = int(atraso_ms or 0)
+        if atraso_ms < 0 or atraso_ms > 600000:
+            raise ValueError("o atraso deve estar entre 0 e 600000 ms, não %d" % atraso_ms)
+        # Atraso (confirmação): a expressão precisa ficar verdadeira sem interrupção por
+        # esse tempo antes de a condição contar como atendida. Ex.: falha de abertura.
+        self.atraso_ms = atraso_ms
+        self._relogio = relogio
+        self._verdadeira_desde = {} # MU -> instante em que a expressão ficou verdadeira
         self.tabela = tabela
         self.ao_mudar = ao_mudar                # chamado fora das travas
         self.intervalo_min_s = intervalo_min_s
@@ -55,7 +64,8 @@ class Condicao(threading.Thread):
         self.tabela.registrar_ouvinte(self._acordar)
         try:
             while not self._parar.is_set():
-                self._acordar.wait(ESPERA_SEM_DADOS_S)
+                # Com atraso pendente, acorda na hora exata de confirmar, mesmo sem pacote novo.
+                self._acordar.wait(self._espera())
                 if self._parar.is_set():
                     break
                 self._acordar.clear()
@@ -72,6 +82,15 @@ class Condicao(threading.Thread):
         finally:
             self.tabela.remover_ouvinte(self._acordar)
 
+    def _espera(self):
+        """Segundos até a próxima avaliação sem dado novo."""
+        with self._trava:
+            if not self.atraso_ms or not self._verdadeira_desde:
+                return ESPERA_SEM_DADOS_S
+            agora = self._relogio()
+            prazo = min(desde + self.atraso_ms / 1000.0 for desde in self._verdadeira_desde.values())
+        return min(ESPERA_SEM_DADOS_S, max(0.0, prazo - agora) + 0.001)
+
     def _alvos(self):
         if self.alvo != TODAS:
             return [self.alvo]
@@ -86,9 +105,18 @@ class Condicao(threading.Thread):
                     self.expressao.arvore,
                     lambda escopo, nome, mu=mu: self.tabela.valor(escopo or mu, nome))
         mudancas = []
+        agora = self._relogio()
         with self._trava:
             self.avaliacoes += 1
+            for mu in set(self._verdadeira_desde) - set(resultados):
+                del self._verdadeira_desde[mu]     # MU que sumiu da lista de alvos
             for mu, resultado in resultados.items():
+                if resultado is True:
+                    desde = self._verdadeira_desde.setdefault(mu, agora)
+                    if agora - desde < self.atraso_ms / 1000.0:
+                        resultado = False           # verdadeira, mas ainda não confirmada
+                else:
+                    self._verdadeira_desde.pop(mu, None)
                 antes = self._estados.get(mu)
                 self._estados[mu] = resultado
                 ativa = resultado is True
@@ -110,6 +138,8 @@ class Condicao(threading.Thread):
                 "expressao": self.expressao.texto,
                 "alvo": self.alvo,
                 "som": self.som,
+                "atraso_ms": self.atraso_ms,
+                "aguardando": sorted(mu for mu in self._verdadeira_desde if self._estados.get(mu) is not True),
                 "estados": dict(self._estados),
                 "eventos": self._eventos,
                 "eventos_por_mu": dict(self._eventos_por_mu),
@@ -140,8 +170,9 @@ class GerenciadorCondicoes:
         self.mudou = threading.Event()      # acorda a thread de relatório
         self.registro = None                # Registro opcional (ensaio)
         self._proximo_id = 1                # IDs são automáticos e nunca reaproveitados na mesma execução
+        self.relogio = time.monotonic       # trocado nos testes
 
-    def adicionar(self, texto, alvo=TODAS, salvar=True, id_=None, som=False):
+    def adicionar(self, texto, alvo=TODAS, salvar=True, id_=None, som=False, atraso_ms=0):
         """Cria a condição e devolve-a. O ID é o próximo inteiro livre.
 
         id_ só é passado ao recarregar condições salvas, para que mantenham o ID.
@@ -157,7 +188,8 @@ class GerenciadorCondicoes:
                 id_ = str(self._proximo_id)
             elif id_ in self._condicoes:
                 raise ValueError("já existe uma condição com o ID %s" % id_)
-            condicao = Condicao(id_, texto, alvo, self.tabela, self._mudou, self.intervalo_min_s, som)
+            condicao = Condicao(id_, texto, alvo, self.tabela, self._mudou, self.intervalo_min_s, som,
+                                atraso_ms, self.relogio)
             self._proximo_id = max(self._proximo_id, int(id_) + 1)
             for _, nome in condicao.expressao.campos:
                 base, _, sufixo = nome.rpartition("_")
@@ -168,7 +200,7 @@ class GerenciadorCondicoes:
         self.mudou.set()
         if self.registro is not None:
             self.registro.evento("condicao_criada", id=id_, expressao=condicao.expressao.texto, alvo=alvo,
-                                 som=condicao.som)
+                                 som=condicao.som, atraso_ms=condicao.atraso_ms)
         if salvar:
             self.salvar()
         return condicao
@@ -244,7 +276,8 @@ class GerenciadorCondicoes:
         if not self.arquivo:
             return
         with self._trava:
-            dados = [{"id": c.id, "expressao": c.expressao.texto, "alvo": c.alvo, "som": c.som}
+            dados = [{"id": c.id, "expressao": c.expressao.texto, "alvo": c.alvo, "som": c.som,
+                      "atraso_ms": c.atraso_ms}
                      for c in self._condicoes.values()]
         temporario = self.arquivo + ".tmp"
         with open(temporario, "w", encoding="utf-8") as arquivo:
@@ -264,7 +297,8 @@ class GerenciadorCondicoes:
         for item in dados if isinstance(dados, list) else []:
             try:
                 self.adicionar(item["expressao"], item.get("alvo", TODAS), salvar=False,
-                               id_=item["id"], som=bool(item.get("som", False)))
+                               id_=item["id"], som=bool(item.get("som", False)),
+                               atraso_ms=item.get("atraso_ms", 0))
             except (KeyError, TypeError, ValueError) as erro:
                 erros.append("condição ignorada (%s): %s" % (item, erro))
         return erros

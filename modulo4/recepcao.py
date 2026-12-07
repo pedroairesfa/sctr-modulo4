@@ -87,6 +87,13 @@ def normalizar(pacote, mapa_mcu_id=None, formato_id_mu="MU-{:02d}"):
         campos["trip51"] = campos.get("result51")
         return escopo, "mu", campos, False
 
+    if tipo == "EST_CHAVE":
+        # Estado da chave do Módulo 6, enviado a cada 1 s: conta como periódico, para
+        # a chave ficar desconhecida se o Módulo 6 parar de enviar.
+        escopo = campos.pop("idChave", None)
+        if isinstance(escopo, str) and escopo:
+            return escopo, "chave", campos, True
+        return None
     for chave, tipo_escopo in (("idMU", "mu"), ("idChave", "outro")):
         escopo = campos.pop(chave, None)
         if isinstance(escopo, str) and escopo:
@@ -223,7 +230,7 @@ class ThreadRecepcao(threading.Thread):
             self.ignorados += 1     # tipo conhecido sem identificação, ou o nosso próprio relatório
             return
         escopo, tipo_escopo, campos, telemetria = resultado
-        if telemetria:
+        if telemetria and tipo_escopo == "mu":
             self._contar_perdas(escopo, pacote.get("sequencia"))
         self.tabela.atualizar(escopo, campos, tipo_escopo, telemetria)
 

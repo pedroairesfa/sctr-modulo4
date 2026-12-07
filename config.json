@@ -5,6 +5,7 @@
   "destinos_relatorio": ["255.255.255.255:8080"],
   "periodo_relatorio_s": 0.5,
   "timeout_mu_s": 1.0,
+  "timeout_chave_s": 3.0,
   "janela_agregados_s": 1.0,
   "intervalo_min_avaliacao_ms": 5,
   "formato_id_mu": "MU-{:02d}",

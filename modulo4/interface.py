@@ -20,15 +20,21 @@ MAX_AVISOS = 500
 ROTULO_TODAS = "* (cada MU)"
 AJUDA = ("Exemplo: Ia > 15 A && Ic,min > 3 A && trip        Operadores: > < >= <= = !=  &&  ||  !  ( )\n"
          "Campos: Ia Ib Ic trip trip50 trip51 evento erro, ou qualquer campo do JSON (rmsRapido_A, estado...)\n"
-         "Sufixos: ,min ,max ,med (janela de 1 s)        Campo de outra MU: MU-02.Ia")
+         "Sufixos: ,min ,max ,med (janela de 1 s)        Outra MU ou chave: MU-02.Ia, CH-01.estado == \"ABERTA\"\n"
+         "Atraso: a condição só conta como atendida se ficar verdadeira sem parar por esse tempo")
 
 
-def texto_estado(estados):
+def _onde(mus):
+    return "" if mus == [SEM_MU] else " (%s)" % ", ".join(mus)
+
+
+def texto_estado(estados, aguardando=()):
     """Resume o estado por MU de uma condição em (texto, atendida?)."""
     ativas = sorted(mu for mu, valor in estados.items() if valor is True)
     if ativas:
-        onde = "" if ativas == [SEM_MU] else " (%s)" % ", ".join(ativas)
-        return "ATENDIDA" + onde, True
+        return "ATENDIDA" + _onde(ativas), True
+    if aguardando:
+        return "aguardando atraso" + _onde(list(aguardando)), False
     if any(valor is False for valor in estados.values()):
         return "não atendida", False
     return "sem dados", False
@@ -75,20 +81,24 @@ class Janela:
         self.campo_expressao = ttk.Entry(nova)
         self.campo_expressao.grid(row=0, column=3, sticky="ew", padx=2)
         self.campo_expressao.bind("<Return>", lambda _evento: self.adicionar())
+        ttk.Label(nova, text="Atraso (ms)").grid(row=0, column=4, padx=(10, 2))
+        self.campo_atraso = ttk.Spinbox(nova, from_=0, to=600000, increment=100, width=7)
+        self.campo_atraso.set("0")
+        self.campo_atraso.grid(row=0, column=5, padx=2)
         self.marcar_som = tk.BooleanVar(value=False)
-        ttk.Checkbutton(nova, text="Tocar som", variable=self.marcar_som).grid(row=0, column=4, padx=(10, 2))
-        ttk.Button(nova, text="Adicionar", command=self.adicionar).grid(row=0, column=5, padx=8)
+        ttk.Checkbutton(nova, text="Tocar som", variable=self.marcar_som).grid(row=0, column=6, padx=(10, 2))
+        ttk.Button(nova, text="Adicionar", command=self.adicionar).grid(row=0, column=7, padx=8)
         ttk.Label(nova, text=AJUDA, foreground="#555555", justify="left").grid(
-            row=1, column=0, columnspan=6, sticky="w", padx=8)
+            row=1, column=0, columnspan=8, sticky="w", padx=8)
         self.rotulo_erro = ttk.Label(nova, text="", foreground="#b00020")
-        self.rotulo_erro.grid(row=2, column=0, columnspan=6, sticky="w", padx=8, pady=(0, 4))
+        self.rotulo_erro.grid(row=2, column=0, columnspan=8, sticky="w", padx=8, pady=(0, 4))
 
         quadro = ttk.LabelFrame(raiz, text="Condições (uma thread cada)")
         quadro.grid(row=1, column=0, sticky="nsew", padx=8, pady=4)
         quadro.columnconfigure(0, weight=1)
         quadro.rowconfigure(0, weight=1)
-        colunas = (("id", "ID", 50), ("alvo", "MU alvo", 90), ("expressao", "Condição", 360),
-                   ("som", "Som", 50), ("estado", "Estado", 190), ("eventos", "Eventos", 70),
+        colunas = (("id", "ID", 50), ("alvo", "MU alvo", 90), ("expressao", "Condição", 330),
+                   ("atraso", "Atraso", 60), ("som", "Som", 45), ("estado", "Estado", 190), ("eventos", "Eventos", 65),
                    ("mudanca", "Última mudança", 110))
         self.arvore = ttk.Treeview(quadro, columns=[c[0] for c in colunas], show="headings", height=8)
         for nome, titulo, largura in colunas:
@@ -133,6 +143,20 @@ class Janela:
         self.arvore_mus.tag_configure("calada", foreground="#888888")
         self.arvore_mus.grid(row=0, column=0, sticky="nsew", padx=6, pady=6)
 
+        chaves = ttk.Frame(abas)
+        abas.add(chaves, text="Chaves")
+        chaves.columnconfigure(0, weight=1)
+        chaves.rowconfigure(0, weight=1)
+        colunas = (("chave", "Chave", 80), ("estado", "Estado", 110), ("bloqueio", "Bloqueada por trip", 130),
+                   ("comunicacao", "Comunicação", 110))
+        self.arvore_chaves = ttk.Treeview(chaves, columns=[c[0] for c in colunas], show="headings", height=6)
+        for nome, titulo, largura in colunas:
+            self.arvore_chaves.heading(nome, text=titulo)
+            self.arvore_chaves.column(nome, width=largura, anchor="w")
+        self.arvore_chaves.tag_configure("calada", foreground="#888888")
+        self.arvore_chaves.tag_configure("aberta", background="#f6e3c7")
+        self.arvore_chaves.grid(row=0, column=0, sticky="nsew", padx=6, pady=6)
+
         # Aba para a integração: de quais IPs está chegando o quê.
         rede = ttk.Frame(abas)
         abas.add(rede, text="Rede")
@@ -161,8 +185,11 @@ class Janela:
         if not alvo or alvo.startswith("*"):
             alvo = TODAS
         try:
+            texto_atraso = self.campo_atraso.get().strip() or "0"
+            if not texto_atraso.isdigit():
+                raise ValueError("o atraso deve ser um número inteiro de milissegundos, não %r" % texto_atraso)
             condicao = self.sistema.condicoes.adicionar(self.campo_expressao.get(), alvo,
-                                                         som=self.marcar_som.get())
+                                                         som=self.marcar_som.get(), atraso_ms=int(texto_atraso))
         except (ErroExpressao, ValueError, OSError) as erro:
             self.rotulo_erro.configure(text="Condição recusada: %s" % erro, foreground="#b00020")
             return
@@ -170,6 +197,7 @@ class Janela:
                                    foreground="#2f6f3e")
         self.campo_expressao.delete(0, "end")
         self.marcar_som.set(False)
+        self.campo_atraso.set("0")
         self.atualizar_condicoes()
 
     def remover(self):
@@ -183,6 +211,7 @@ class Janela:
         self.esvaziar_avisos()
         self.atualizar_condicoes()
         self.atualizar_mus()
+        self.atualizar_chaves()
         self.atualizar_rede()
         self.atualizar_barra()
         self.raiz.after(PERIODO_TELA_MS, self.tique)
@@ -270,12 +299,14 @@ class Janela:
     def atualizar_condicoes(self):
         linhas = {}
         for resumo in self.sistema.condicoes.resumo():
-            estado, atendida = texto_estado(resumo["estados"])
+            estado, atendida = texto_estado(resumo["estados"], resumo["aguardando"])
             mudanca = resumo["ultima_mudanca"]
             hora = time.strftime("%H:%M:%S", time.localtime(mudanca)) if mudanca else "—"
             alvo = ROTULO_TODAS if resumo["alvo"] == TODAS else resumo["alvo"]
             som = "sim" if resumo["som"] else "—"
-            linhas[resumo["id"]] = ((resumo["id"], alvo, resumo["expressao"], som, estado, resumo["eventos"], hora),
+            atraso = "%d ms" % resumo["atraso_ms"] if resumo["atraso_ms"] else "—"
+            linhas[resumo["id"]] = ((resumo["id"], alvo, resumo["expressao"], atraso, som, estado,
+                                     resumo["eventos"], hora),
                                     ("atendida",) if atendida else ())
         self._sincronizar(self.arvore, linhas)
 
@@ -296,6 +327,19 @@ class Janela:
                           ("calada",) if online is False else ())
         self._sincronizar(self.arvore_mus, linhas)
         self.campo_alvo.configure(values=[ROTULO_TODAS] + list(linhas))
+
+    def atualizar_chaves(self):
+        tabela = self.sistema.tabela
+        linhas = {}
+        for chave in tabela.chaves():
+            campos = tabela.instantaneo(chave)
+            online = tabela.online(chave)
+            estado = campos.get("estado", "—") if online else "?"
+            bloqueio = campos.get("bloqueadaTrip")
+            bloqueio = "—" if bloqueio is None or not online else ("SIM" if bloqueio else "não")
+            tags = ("calada",) if online is False else (("aberta",) if estado == "ABERTA" else ())
+            linhas[chave] = ((chave, estado, bloqueio, "ok" if online else "SEM COM."), tags)
+        self._sincronizar(self.arvore_chaves, linhas)
 
     def atualizar_rede(self):
         linhas = {}

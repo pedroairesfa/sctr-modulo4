@@ -16,14 +16,15 @@ PADRAO_MU = {"trip": 0, "trip50": 0, "trip51": 0, "result50": 0, "result51": 0}
 
 
 class TabelaValores:
-    def __init__(self, janela_s=1.0, timeout_mu_s=1.0, relogio=time.monotonic):
+    def __init__(self, janela_s=1.0, timeout_mu_s=1.0, relogio=time.monotonic, timeout_chave_s=3.0):
         self.trava = threading.RLock()
         self.janela_s = janela_s
         self.timeout_mu_s = timeout_mu_s
+        self.timeout_chave_s = timeout_chave_s     # o Módulo 6 manda o estado a cada 1 s
         self._relogio = relogio
         self._campos = {}       # escopo -> {campo: valor}
-        self._tipo = {}         # escopo -> "mu" ou "outro"
-        self._visto = {}        # escopo -> instante da última telemetria do Módulo 1
+        self._tipo = {}         # escopo -> "mu", "chave" ou "outro"
+        self._visto = {}        # escopo -> instante do último pacote periódico (MU ou chave)
         self._historico = {}    # (escopo, campo) -> deque de (instante, valor)
         self._agregados = set() # campos que guardam histórico (para _min/_max/_med)
         self._ouvintes = set()  # threading.Event de quem quer saber de dado novo
@@ -71,6 +72,11 @@ class TabelaValores:
         with self.trava:
             return sorted(e for e, t in self._tipo.items() if t == "mu")
 
+    def chaves(self):
+        """Escopos que são chaves do Módulo 6, em ordem alfabética."""
+        with self.trava:
+            return sorted(e for e, t in self._tipo.items() if t == "chave")
+
     def escopos(self):
         with self.trava:
             return sorted(self._campos)
@@ -81,12 +87,13 @@ class TabelaValores:
             visto = self._visto.get(escopo)
             if visto is None:
                 return None
-            return self._relogio() - visto <= self.timeout_mu_s
+            limite = self.timeout_chave_s if self._tipo.get(escopo) == "chave" else self.timeout_mu_s
+            return self._relogio() - visto <= limite
 
     def valor(self, escopo, nome):
         """Último valor de `nome` em `escopo`, ou None se não há (ou está velho).
 
-        Uma MU que parou de mandar telemetria tem todos os campos desconhecidos:
+        Uma MU ou chave que parou de mandar pacotes tem todos os campos desconhecidos:
         o último valor recebido já não diz nada sobre o presente.
         """
         with self.trava:
