@@ -55,10 +55,22 @@ Exemplo: `Ia > 15 A && Ic,min > 3 A && trip`
 | Estado da MU | `evento`, `erro` |
 | Agregados em 1 s | `Ia,min`, `Ia,max`, `Ia,med` |
 | Outra MU | `MU-02.Ia` |
+| Chave do Módulo 6 | `CH-01.estado == "ABERTA"`, `CH-01.bloqueadaTrip` |
 | Qualquer campo do JSON | `estado`, `rmsRapido_A`, `iref_B`... (objetos aninhados viram `pai_filho`) |
 
 Com MU alvo `*`, a condição é avaliada separadamente para cada MU. Se faltar um dado (MU sem
-telemetria há mais de 1 s, por exemplo), a condição não é atendida.
+telemetria há mais de 1 s ou chave sem `EST_CHAVE` há mais de 3 s, por exemplo), a condição não é
+atendida.
+
+Com **atraso**, a condição só conta como atendida se a expressão ficar verdadeira sem interrupção por
+aquele tempo; a desativação é imediata. Exemplos com as chaves do Módulo 6:
+
+| Condição | Atraso | O que detecta |
+|---|---|---|
+| `MU-01.trip && CH-01.estado == "FECHADA"` | 200 ms | falha de abertura: trip sem a chave abrir (ideia da função ANSI 50BF) |
+| `CH-01.estado == "ABERTA" && !MU-01.trip` | — | abertura sem trip (manobra manual ou inesperada) |
+| `CH-01.estado == "ABERTA" && MU-01.Ia > 1 A` | — | corrente com a chave aberta |
+| `CH-01.estado == "FECHADA" && MU-01.Ia < 0,1 A` | — | chave fechada sem corrente |
 
 ## Rede
 
