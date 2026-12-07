@@ -87,11 +87,17 @@ class Janela:
         self.campo_atraso.grid(row=0, column=5, padx=2)
         self.marcar_som = tk.BooleanVar(value=False)
         ttk.Checkbutton(nova, text="Tocar som", variable=self.marcar_som).grid(row=0, column=6, padx=(10, 2))
-        ttk.Button(nova, text="Adicionar", command=self.adicionar).grid(row=0, column=7, padx=8)
+        self._editando = None               # ID da condição em edição, ou None ao criar
+        self.quadro_nova = nova
+        self.botao_salvar = ttk.Button(nova, text="Adicionar", command=self.adicionar)
+        self.botao_salvar.grid(row=0, column=7, padx=(8, 2))
+        self.botao_cancelar = ttk.Button(nova, text="Cancelar", command=self.cancelar_edicao)
+        self.botao_cancelar.grid(row=0, column=8, padx=(2, 8))
+        self.botao_cancelar.grid_remove()   # só aparece durante a edição
         ttk.Label(nova, text=AJUDA, foreground="#555555", justify="left").grid(
-            row=1, column=0, columnspan=8, sticky="w", padx=8)
+            row=1, column=0, columnspan=9, sticky="w", padx=8)
         self.rotulo_erro = ttk.Label(nova, text="", foreground="#b00020")
-        self.rotulo_erro.grid(row=2, column=0, columnspan=8, sticky="w", padx=8, pady=(0, 4))
+        self.rotulo_erro.grid(row=2, column=0, columnspan=9, sticky="w", padx=8, pady=(0, 4))
 
         quadro = ttk.LabelFrame(raiz, text="Condições (uma thread cada)")
         quadro.grid(row=1, column=0, sticky="nsew", padx=8, pady=4)
@@ -109,8 +115,11 @@ class Janela:
         barra = ttk.Scrollbar(quadro, orient="vertical", command=self.arvore.yview)
         barra.grid(row=0, column=1, sticky="ns", pady=6)
         self.arvore.configure(yscrollcommand=barra.set)
-        ttk.Button(quadro, text="Remover selecionada", command=self.remover).grid(
-            row=1, column=0, sticky="w", padx=6, pady=(0, 6))
+        botoes = ttk.Frame(quadro)
+        botoes.grid(row=1, column=0, sticky="w", padx=6, pady=(0, 6))
+        ttk.Button(botoes, text="Editar selecionada", command=self.editar).pack(side="left", padx=(0, 6))
+        ttk.Button(botoes, text="Remover selecionada", command=self.remover).pack(side="left")
+        self.arvore.bind("<Double-1>", lambda _evento: self.editar())
 
         baixo = ttk.Frame(raiz)
         baixo.grid(row=2, column=0, sticky="nsew", padx=8, pady=4)
@@ -181,28 +190,70 @@ class Janela:
     # ---- ações do usuário ----------------------------------------------------
 
     def adicionar(self):
+        """Cria a condição do formulário ou, em edição, salva a alteração."""
         alvo = self.campo_alvo.get().strip()
         if not alvo or alvo.startswith("*"):
             alvo = TODAS
+        condicoes = self.sistema.condicoes
         try:
             texto_atraso = self.campo_atraso.get().strip() or "0"
             if not texto_atraso.isdigit():
                 raise ValueError("o atraso deve ser um número inteiro de milissegundos, não %r" % texto_atraso)
-            condicao = self.sistema.condicoes.adicionar(self.campo_expressao.get(), alvo,
-                                                         som=self.marcar_som.get(), atraso_ms=int(texto_atraso))
+            opcoes = dict(som=self.marcar_som.get(), atraso_ms=int(texto_atraso))
+            if self._editando is None:
+                condicao = condicoes.adicionar(self.campo_expressao.get(), alvo, **opcoes)
+                mensagem = "Condição %s criada%s." % (condicao.id, ", com som" if condicao.som else "")
+            else:
+                condicao = condicoes.editar(self._editando, self.campo_expressao.get(), alvo, **opcoes)
+                mensagem = "Condição %s alterada; a contagem de eventos recomeçou." % condicao.id
         except (ErroExpressao, ValueError, OSError) as erro:
-            self.rotulo_erro.configure(text="Condição recusada: %s" % erro, foreground="#b00020")
+            acao = "Condição recusada" if self._editando is None else "Alteração recusada (a condição antiga continua)"
+            self.rotulo_erro.configure(text="%s: %s" % (acao, erro), foreground="#b00020")
             return
-        self.rotulo_erro.configure(text="Condição %s criada%s." % (condicao.id, ", com som" if condicao.som else ""),
-                                   foreground="#2f6f3e")
+        self._limpar_formulario()
+        self.rotulo_erro.configure(text=mensagem, foreground="#2f6f3e")
+        self.atualizar_condicoes()
+
+    def editar(self):
+        """Carrega a condição selecionada no formulário."""
+        selecao = self.arvore.selection()
+        if not selecao:
+            self.rotulo_erro.configure(text="Selecione uma condição na tabela para editar.", foreground="#b00020")
+            return
+        resumo = next((r for r in self.sistema.condicoes.resumo() if r["id"] == selecao[0]), None)
+        if resumo is None:
+            return
+        self._editando = resumo["id"]
+        self.campo_alvo.set(ROTULO_TODAS if resumo["alvo"] == TODAS else resumo["alvo"])
+        self.campo_expressao.delete(0, "end")
+        self.campo_expressao.insert(0, resumo["expressao"])
+        self.campo_atraso.set(str(resumo["atraso_ms"]))
+        self.marcar_som.set(resumo["som"])
+        self.quadro_nova.configure(text="Editando a condição %s" % resumo["id"])
+        self.botao_salvar.configure(text="Salvar alteração")
+        self.botao_cancelar.grid()
+        self.rotulo_erro.configure(text="")
+        self.campo_expressao.focus_set()
+
+    def cancelar_edicao(self):
+        self._limpar_formulario()
+        self.rotulo_erro.configure(text="")
+
+    def _limpar_formulario(self):
+        self._editando = None
+        self.campo_alvo.set(ROTULO_TODAS)
         self.campo_expressao.delete(0, "end")
         self.marcar_som.set(False)
         self.campo_atraso.set("0")
-        self.atualizar_condicoes()
+        self.quadro_nova.configure(text="Nova condição")
+        self.botao_salvar.configure(text="Adicionar")
+        self.botao_cancelar.grid_remove()
 
     def remover(self):
         for id_ in self.arvore.selection():
             self.sistema.condicoes.remover(id_)
+            if id_ == self._editando:
+                self.cancelar_edicao()
         self.atualizar_condicoes()
 
     # ---- atualização periódica -----------------------------------------------

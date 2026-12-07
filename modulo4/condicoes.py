@@ -219,6 +219,38 @@ class GerenciadorCondicoes:
             self.salvar()
         return True
 
+    def editar(self, id_, texto, alvo=TODAS, som=False, atraso_ms=0, salvar=True):
+        """Troca a condição `id_` por uma nova com os valores dados, mantendo ID e posição.
+
+        A nova condição é montada antes da troca: se a expressão ou o atraso forem
+        inválidos, levanta ValueError e a condição antiga continua rodando. A contagem
+        de eventos da condição recomeça do zero, porque passa a ser outra regra.
+        """
+        id_ = str(id_)
+        alvo = (alvo or TODAS).strip() or TODAS
+        nova = Condicao(id_, texto, alvo, self.tabela, self._mudou, self.intervalo_min_s, som,
+                        atraso_ms, self.relogio)
+        with self._trava:
+            antiga = self._condicoes.get(id_)
+            if antiga is None:
+                raise ValueError("não existe condição com o ID %s" % id_)
+            for _, nome in nova.expressao.campos:
+                base, _, sufixo = nome.rpartition("_")
+                if base and sufixo in SUFIXOS:
+                    self.tabela.registrar_agregado(base)
+            self._condicoes[id_] = nova     # mesma chave: a posição na lista não muda
+        antiga.parar()
+        antiga.join(timeout=2.0)
+        nova.start()
+        self.mudou.set()
+        if self.registro is not None:
+            self.registro.evento("condicao_editada", id=id_, expressao_antiga=antiga.expressao.texto,
+                                 expressao=nova.expressao.texto, alvo=alvo, som=nova.som,
+                                 atraso_ms=nova.atraso_ms)
+        if salvar:
+            self.salvar()
+        return nova
+
     def parar(self):
         with self._trava:
             condicoes = list(self._condicoes.values())
@@ -228,6 +260,9 @@ class GerenciadorCondicoes:
             condicao.join(timeout=2.0)
 
     def _mudou(self, condicao, mu, ativa):
+        with self._trava:
+            if self._condicoes.get(condicao.id) is not condicao:
+                return                      # condição removida ou trocada por uma edição
         if ativa:
             with self._trava:
                 self._eventos_total += 1

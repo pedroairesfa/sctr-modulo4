@@ -342,6 +342,48 @@ class TestCondicoes(unittest.TestCase):
         self.assertEqual(aberta.resumo()["estados"], {"-": None})
         self.assertIs(self.tabela.online("CH-01"), False)
 
+    def test_edicao_mantem_id_e_posicao_e_zera_eventos(self):
+        primeira = self.nova("1", "Ia > 50 A")
+        self.nova("2", "Ib > 50 A")
+        self.enviar(periodica("MU-01", 80, 1, 1))
+        primeira.avaliar_agora()
+        self.assertEqual(primeira.resumo()["eventos"], 1)
+        self.avisos()
+        nova = self.gerenciador.editar("1", "Ia > 100 A", "MU-01", som=True, atraso_ms=300)
+        nova.parar()
+        nova.join(2.0)
+        self.assertFalse(primeira.is_alive())        # a thread antiga parou
+        self.assertEqual([r["id"] for r in self.gerenciador.resumo()], ["1", "2"])
+        resumo = self.gerenciador.resumo()[0]
+        self.assertEqual((resumo["expressao"], resumo["alvo"], resumo["som"], resumo["atraso_ms"], resumo["eventos"]),
+                         ("Ia > 100 A", "MU-01", True, 300, 0))
+        primeira.avaliar_agora()                     # a antiga não avisa mais nada
+        nova.avaliar_agora()
+        self.assertEqual(self.avisos(), [])
+        self.assertEqual(self.gerenciador.adicionar("Ic > 1").id, "3")   # editar não gasta ID
+
+    def test_edicao_invalida_mantem_a_condicao_antiga(self):
+        antiga = self.gerenciador.adicionar("Ia > 50 A")
+        for texto, atraso, id_ in (("Ia >", 0, antiga.id), ("Ia > 1", -1, antiga.id), ("Ia > 1", 0, "99")):
+            with self.assertRaises(ValueError):
+                self.gerenciador.editar(id_, texto, atraso_ms=atraso)
+        self.assertTrue(antiga.is_alive())
+        self.assertEqual([r["expressao"] for r in self.gerenciador.resumo()], ["Ia > 50 A"])
+
+    def test_edicao_e_salva_no_arquivo(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            arquivo = os.path.join(pasta, "condicoes.json")
+            primeiro = GerenciadorCondicoes(self.tabela, arquivo)
+            primeiro.adicionar("Ia > 50 A")
+            primeiro.adicionar("Ib > 50 A")
+            primeiro.editar("1", 'MU-01.trip && CH-01.estado == "FECHADA"', atraso_ms=200)
+            primeiro.parar()
+            segundo = GerenciadorCondicoes(self.tabela, arquivo)
+            self.addCleanup(segundo.parar)
+            self.assertEqual(segundo.carregar(), [])
+            self.assertEqual([(r["id"], r["expressao"], r["atraso_ms"]) for r in segundo.resumo()],
+                             [("1", 'MU-01.trip && CH-01.estado == "FECHADA"', 200), ("2", "Ib > 50 A", 0)])
+
     def test_som_marcado_por_condicao(self):
         com = self.gerenciador.adicionar("Ia > 1", som=True)
         sem = self.gerenciador.adicionar("Ib > 1")
