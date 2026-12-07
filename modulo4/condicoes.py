@@ -27,11 +27,12 @@ def texto_do_aviso(aviso):
 
 
 class Condicao(threading.Thread):
-    def __init__(self, id_, texto, alvo, tabela, ao_mudar, intervalo_min_s=0.005):
+    def __init__(self, id_, texto, alvo, tabela, ao_mudar, intervalo_min_s=0.005, som=False):
         super().__init__(name="T_COND_%s" % id_, daemon=True)
         self.id = id_
         self.expressao = analisar(texto)
         self.alvo = alvo
+        self.som = bool(som)          # tocar um som quando a condição passa a ser atendida
         self.tabela = tabela
         self.ao_mudar = ao_mudar                # chamado fora das travas
         self.intervalo_min_s = intervalo_min_s
@@ -108,6 +109,7 @@ class Condicao(threading.Thread):
                 "id": self.id,
                 "expressao": self.expressao.texto,
                 "alvo": self.alvo,
+                "som": self.som,
                 "estados": dict(self._estados),
                 "eventos": self._eventos,
                 "eventos_por_mu": dict(self._eventos_por_mu),
@@ -137,19 +139,26 @@ class GerenciadorCondicoes:
         self.avisos = queue.Queue()         # (hora, id, mu, ativa, expressão) para a interface
         self.mudou = threading.Event()      # acorda a thread de relatório
         self.registro = None                # Registro opcional (ensaio)
+        self._proximo_id = 1                # IDs são automáticos e nunca reaproveitados na mesma execução
 
-    def adicionar(self, id_, texto, alvo=TODAS, salvar=True):
-        texto_id = str(id_).strip()
+    def adicionar(self, texto, alvo=TODAS, salvar=True, id_=None, som=False):
+        """Cria a condição e devolve-a. O ID é o próximo inteiro livre.
+
+        id_ só é passado ao recarregar condições salvas, para que mantenham o ID.
+        """
         alvo = (alvo or TODAS).strip() or TODAS
-        if not texto_id:
-            raise ValueError("a condição precisa de um ID")
-        if not (texto_id.isascii() and texto_id.isdigit()):
-            raise ValueError("o ID deve ser um número inteiro (ex.: 1, 2, 3), não %r" % texto_id)
-        id_ = str(int(texto_id))           # "01" e "1" são o mesmo ID
+        if id_ is not None:
+            texto_id = str(id_).strip()
+            if not (texto_id.isascii() and texto_id.isdigit()):
+                raise ValueError("o ID deve ser um número inteiro (ex.: 1, 2, 3), não %r" % texto_id)
+            id_ = str(int(texto_id))       # "01" e "1" são o mesmo ID
         with self._trava:
-            if id_ in self._condicoes:
+            if id_ is None:
+                id_ = str(self._proximo_id)
+            elif id_ in self._condicoes:
                 raise ValueError("já existe uma condição com o ID %s" % id_)
-            condicao = Condicao(id_, texto, alvo, self.tabela, self._mudou, self.intervalo_min_s)
+            condicao = Condicao(id_, texto, alvo, self.tabela, self._mudou, self.intervalo_min_s, som)
+            self._proximo_id = max(self._proximo_id, int(id_) + 1)
             for _, nome in condicao.expressao.campos:
                 base, _, sufixo = nome.rpartition("_")
                 if base and sufixo in SUFIXOS:
@@ -158,7 +167,8 @@ class GerenciadorCondicoes:
         condicao.start()
         self.mudou.set()
         if self.registro is not None:
-            self.registro.evento("condicao_criada", id=id_, expressao=condicao.expressao.texto, alvo=alvo)
+            self.registro.evento("condicao_criada", id=id_, expressao=condicao.expressao.texto, alvo=alvo,
+                                 som=condicao.som)
         if salvar:
             self.salvar()
         return condicao
@@ -197,6 +207,12 @@ class GerenciadorCondicoes:
 
     # ---- consultas -----------------------------------------------------------
 
+    def som_de(self, id_):
+        """True se a condição `id_` pede som (False se ela já foi removida)."""
+        with self._trava:
+            condicao = self._condicoes.get(id_)
+        return bool(condicao and condicao.som)
+
     def quantidade(self):
         with self._trava:
             return len(self._condicoes)
@@ -228,7 +244,7 @@ class GerenciadorCondicoes:
         if not self.arquivo:
             return
         with self._trava:
-            dados = [{"id": c.id, "expressao": c.expressao.texto, "alvo": c.alvo}
+            dados = [{"id": c.id, "expressao": c.expressao.texto, "alvo": c.alvo, "som": c.som}
                      for c in self._condicoes.values()]
         temporario = self.arquivo + ".tmp"
         with open(temporario, "w", encoding="utf-8") as arquivo:
@@ -247,7 +263,8 @@ class GerenciadorCondicoes:
             return ["não foi possível ler %s: %s" % (self.arquivo, erro)]
         for item in dados if isinstance(dados, list) else []:
             try:
-                self.adicionar(item["id"], item["expressao"], item.get("alvo", TODAS), salvar=False)
+                self.adicionar(item["expressao"], item.get("alvo", TODAS), salvar=False,
+                               id_=item["id"], som=bool(item.get("som", False)))
             except (KeyError, TypeError, ValueError) as erro:
                 erros.append("condição ignorada (%s): %s" % (item, erro))
         return erros

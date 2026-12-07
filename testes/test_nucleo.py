@@ -157,7 +157,8 @@ class TestCondicoes(unittest.TestCase):
         self.rx.tratar(json.dumps(pacote).encode())
 
     def nova(self, id_, texto, alvo="*"):
-        condicao = self.gerenciador.adicionar(id_, texto, alvo)
+        """Cria a condição com o ID pedido (os testes conferem os avisos por ID)."""
+        condicao = self.gerenciador.adicionar(texto, alvo, id_=id_)
         condicao.parar()            # a thread sai; o teste avalia passo a passo
         condicao.join(2.0)
         return condicao
@@ -230,25 +231,48 @@ class TestCondicoes(unittest.TestCase):
         for id_, texto in (("1", "Ia > 2"), ("01", "Ia > 2"), ("", "Ia > 2"), ("C9", "Ia > 2"),
                            ("-1", "Ia > 2"), ("1.5", "Ia > 2"), ("²", "Ia > 2"), ("9", "Ia >")):
             with self.assertRaises(ValueError):
-                self.gerenciador.adicionar(id_, texto)
+                self.gerenciador.adicionar(texto, id_=id_)
         self.assertEqual(self.gerenciador.quantidade(), 1)
         self.assertTrue(self.gerenciador.remover("1"))
         self.assertFalse(self.gerenciador.remover("1"))
+
+    def test_id_automatico_e_incremental(self):
+        ids = []
+        for texto in ("Ia > 1", "Ib > 1", "Ic > 1"):
+            condicao = self.gerenciador.adicionar(texto)
+            ids.append(condicao.id)
+        self.assertEqual(ids, ["1", "2", "3"])
+        self.gerenciador.remover("3")       # um ID removido não volta na mesma execução
+        self.assertEqual(self.gerenciador.adicionar("Ia > 2").id, "4")
+        self.gerenciador.adicionar("Ib > 2", id_="10")      # condição recarregada mantém o ID
+        self.assertEqual(self.gerenciador.adicionar("Ic > 2").id, "11")
+        with self.assertRaises(ValueError):
+            self.gerenciador.adicionar("Ia >")              # expressão inválida não gasta ID
+        self.assertEqual(self.gerenciador.adicionar("Ia > 3").id, "12")
+
+    def test_som_marcado_por_condicao(self):
+        com = self.gerenciador.adicionar("Ia > 1", som=True)
+        sem = self.gerenciador.adicionar("Ib > 1")
+        self.assertTrue(self.gerenciador.som_de(com.id))
+        self.assertFalse(self.gerenciador.som_de(sem.id))
+        self.assertFalse(self.gerenciador.som_de("99"))
+        self.assertEqual([r["som"] for r in self.gerenciador.resumo()], [True, False])
 
     def test_condicoes_voltam_do_arquivo(self):
         with tempfile.TemporaryDirectory() as pasta:
             arquivo = os.path.join(pasta, "condicoes.json")
             primeiro = GerenciadorCondicoes(self.tabela, arquivo)
-            primeiro.adicionar("1", "Ia > 15 A && trip")
-            primeiro.adicionar("2", "Ic,max > 4", alvo="MU-02")
-            primeiro.adicionar("3", "Ib > 1")
+            primeiro.adicionar("Ia > 15 A && trip", som=True)
+            primeiro.adicionar("Ic,max > 4", alvo="MU-02")
+            primeiro.adicionar("Ib > 1")
             primeiro.remover("3")
             primeiro.parar()
             segundo = GerenciadorCondicoes(self.tabela, arquivo)
             self.addCleanup(segundo.parar)
             self.assertEqual(segundo.carregar(), [])
-            self.assertEqual([(r["id"], r["expressao"], r["alvo"]) for r in segundo.resumo()],
-                             [("1", "Ia > 15 A && trip", "*"), ("2", "Ic,max > 4", "MU-02")])
+            self.assertEqual([(r["id"], r["expressao"], r["alvo"], r["som"]) for r in segundo.resumo()],
+                             [("1", "Ia > 15 A && trip", "*", True), ("2", "Ic,max > 4", "MU-02", False)])
+            self.assertEqual(segundo.adicionar("Ia > 9", salvar=False).id, "3")
             with open(arquivo, "w", encoding="utf-8") as estragado:
                 estragado.write('[{"id": "1", "expressao": "Ia >"}, {"id": "2"}]')
             terceiro = GerenciadorCondicoes(self.tabela, arquivo)
@@ -293,7 +317,7 @@ class TestPontaAPonta(unittest.TestCase):
         rx.start()
         self.assertTrue(rx.pronta.wait(3.0))
         porta_m1, porta_barramento = rx.portas_reais
-        gerenciador.adicionar("1", "Ia > 15 A && trip")
+        gerenciador.adicionar("Ia > 15 A && trip", id_="1")
         relatorio.start()
         self.addCleanup(lambda: (relatorio.parar(), gerenciador.parar(), rx.parar(),
                                  relatorio.join(2.0), rx.join(2.0)))

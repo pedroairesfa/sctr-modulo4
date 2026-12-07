@@ -12,6 +12,7 @@ from tkinter import ttk
 from .condicoes import SEM_MU, TODAS, texto_do_aviso
 from .expressao import ErroExpressao
 from .sistema import cabecalho, resumo_rede
+from .som import tocar as tocar_som
 
 PERIODO_TELA_MS = 100
 PERIODO_CAPTURA_S = 15       # com --registrar: uma captura periódica da janela
@@ -65,30 +66,30 @@ class Janela:
 
         nova = ttk.LabelFrame(raiz, text="Nova condição")
         nova.grid(row=0, column=0, sticky="ew", padx=8, pady=(8, 4))
-        nova.columnconfigure(5, weight=1)
-        ttk.Label(nova, text="ID (número)").grid(row=0, column=0, padx=(8, 2), pady=6)
-        self.campo_id = ttk.Entry(nova, width=10)
-        self.campo_id.grid(row=0, column=1, padx=2)
-        ttk.Label(nova, text="MU alvo").grid(row=0, column=2, padx=(10, 2))
+        nova.columnconfigure(3, weight=1)
+        ttk.Label(nova, text="MU alvo").grid(row=0, column=0, padx=(8, 2), pady=6)
         self.campo_alvo = ttk.Combobox(nova, width=14, values=[ROTULO_TODAS])
         self.campo_alvo.set(ROTULO_TODAS)
-        self.campo_alvo.grid(row=0, column=3, padx=2)
-        ttk.Label(nova, text="Condição").grid(row=0, column=4, padx=(10, 2))
+        self.campo_alvo.grid(row=0, column=1, padx=2)
+        ttk.Label(nova, text="Condição").grid(row=0, column=2, padx=(10, 2))
         self.campo_expressao = ttk.Entry(nova)
-        self.campo_expressao.grid(row=0, column=5, sticky="ew", padx=2)
+        self.campo_expressao.grid(row=0, column=3, sticky="ew", padx=2)
         self.campo_expressao.bind("<Return>", lambda _evento: self.adicionar())
-        ttk.Button(nova, text="Adicionar", command=self.adicionar).grid(row=0, column=6, padx=8)
+        self.marcar_som = tk.BooleanVar(value=False)
+        ttk.Checkbutton(nova, text="Tocar som", variable=self.marcar_som).grid(row=0, column=4, padx=(10, 2))
+        ttk.Button(nova, text="Adicionar", command=self.adicionar).grid(row=0, column=5, padx=8)
         ttk.Label(nova, text=AJUDA, foreground="#555555", justify="left").grid(
-            row=1, column=0, columnspan=7, sticky="w", padx=8)
+            row=1, column=0, columnspan=6, sticky="w", padx=8)
         self.rotulo_erro = ttk.Label(nova, text="", foreground="#b00020")
-        self.rotulo_erro.grid(row=2, column=0, columnspan=7, sticky="w", padx=8, pady=(0, 4))
+        self.rotulo_erro.grid(row=2, column=0, columnspan=6, sticky="w", padx=8, pady=(0, 4))
 
         quadro = ttk.LabelFrame(raiz, text="Condições (uma thread cada)")
         quadro.grid(row=1, column=0, sticky="nsew", padx=8, pady=4)
         quadro.columnconfigure(0, weight=1)
         quadro.rowconfigure(0, weight=1)
-        colunas = (("id", "ID", 70), ("alvo", "MU alvo", 90), ("expressao", "Condição", 380),
-                   ("estado", "Estado", 200), ("eventos", "Eventos", 70), ("mudanca", "Última mudança", 110))
+        colunas = (("id", "ID", 50), ("alvo", "MU alvo", 90), ("expressao", "Condição", 360),
+                   ("som", "Som", 50), ("estado", "Estado", 190), ("eventos", "Eventos", 70),
+                   ("mudanca", "Última mudança", 110))
         self.arvore = ttk.Treeview(quadro, columns=[c[0] for c in colunas], show="headings", height=8)
         for nome, titulo, largura in colunas:
             self.arvore.heading(nome, text=titulo)
@@ -160,13 +161,15 @@ class Janela:
         if not alvo or alvo.startswith("*"):
             alvo = TODAS
         try:
-            self.sistema.condicoes.adicionar(self.campo_id.get(), self.campo_expressao.get(), alvo)
+            condicao = self.sistema.condicoes.adicionar(self.campo_expressao.get(), alvo,
+                                                         som=self.marcar_som.get())
         except (ErroExpressao, ValueError, OSError) as erro:
-            self.rotulo_erro.configure(text="Condição recusada: %s" % erro)
+            self.rotulo_erro.configure(text="Condição recusada: %s" % erro, foreground="#b00020")
             return
-        self.rotulo_erro.configure(text="")
-        self.campo_id.delete(0, "end")
+        self.rotulo_erro.configure(text="Condição %s criada%s." % (condicao.id, ", com som" if condicao.som else ""),
+                                   foreground="#2f6f3e")
         self.campo_expressao.delete(0, "end")
+        self.marcar_som.set(False)
         self.atualizar_condicoes()
 
     def remover(self):
@@ -192,12 +195,15 @@ class Janela:
             self.lista.delete(MAX_AVISOS, "end")
 
     def esvaziar_avisos(self):
+        condicoes = self.sistema.condicoes
         while True:
             try:
-                aviso = self.sistema.condicoes.avisos.get_nowait()
+                aviso = condicoes.avisos.get_nowait()
             except queue.Empty:
                 return
             self._incluir_aviso(texto_do_aviso(aviso), aviso[3])
+            if aviso[3] and condicoes.som_de(aviso[1]):
+                tocar_som(self.raiz.bell)
             self._capturar_logo("aviso %s %s %s" % (aviso[1], aviso[2], "ativa" if aviso[3] else "inativa"))
 
     # ---- capturas da janela (só com --registrar) -----------------------------
@@ -268,7 +274,8 @@ class Janela:
             mudanca = resumo["ultima_mudanca"]
             hora = time.strftime("%H:%M:%S", time.localtime(mudanca)) if mudanca else "—"
             alvo = ROTULO_TODAS if resumo["alvo"] == TODAS else resumo["alvo"]
-            linhas[resumo["id"]] = ((resumo["id"], alvo, resumo["expressao"], estado, resumo["eventos"], hora),
+            som = "sim" if resumo["som"] else "—"
+            linhas[resumo["id"]] = ((resumo["id"], alvo, resumo["expressao"], som, estado, resumo["eventos"], hora),
                                     ("atendida",) if atendida else ())
         self._sincronizar(self.arvore, linhas)
 

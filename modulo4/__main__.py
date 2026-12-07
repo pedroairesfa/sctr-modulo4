@@ -3,7 +3,7 @@
     python -m modulo4                       interface gráfica
     python -m modulo4 --sem-gui             só terminal (avisos no stdout)
     python -m modulo4 --diagnostico         só terminal, com o resumo da rede a cada 2 s
-    python -m modulo4 --condicao "1: Ia > 3 && trip"
+    python -m modulo4 --condicao "Ia > 3 && trip" --som
 """
 import argparse
 import os
@@ -14,6 +14,7 @@ import time
 from .condicoes import TODAS, texto_do_aviso
 from .expressao import ErroExpressao
 from .sistema import Sistema, cabecalho, carregar_config, resumo_rede
+from .som import tocar as tocar_som
 
 
 def rodar_sem_gui(sistema, segundos, periodo_resumo_s=None):
@@ -38,6 +39,8 @@ def rodar_sem_gui(sistema, segundos, periodo_resumo_s=None):
             except queue.Empty:
                 continue
             print(texto_do_aviso(aviso), flush=True)
+            if aviso[3] and sistema.condicoes.som_de(aviso[1]):
+                tocar_som()
     except KeyboardInterrupt:
         pass
 
@@ -52,8 +55,9 @@ def main(argumentos=None):
                             help="grava pacotes recebidos, relatórios enviados e avisos (padrão: "
                                  "registros/ensaio_<data>.jsonl) e captura a janela")
     analisador.add_argument("--segundos", type=float, help="com --sem-gui: encerra depois desse tempo")
-    analisador.add_argument("--condicao", action="append", default=[], metavar="ID: EXPRESSAO",
-                            help="cria uma condição na partida (pode repetir)")
+    analisador.add_argument("--condicao", action="append", default=[], metavar="EXPRESSAO",
+                            help="cria uma condição na partida (pode repetir); o ID é automático")
+    analisador.add_argument("--som", action="store_true", help="as condições de --condicao tocam som ao ser atendidas")
     analisador.add_argument("--porta-m1", type=int, help="sobrepõe porta_m1 do config")
     analisador.add_argument("--destino", action="append", metavar="IP:PORTA",
                             help="sobrepõe destinos_relatorio (pode repetir)")
@@ -81,9 +85,8 @@ def main(argumentos=None):
         print("gravando o ensaio em %s" % caminho, file=sys.stderr)
     sistema.iniciar()
     for item in opcoes.condicao:
-        id_, _, texto = item.partition(":")
         try:
-            sistema.condicoes.adicionar(id_, texto, TODAS, salvar=False)
+            sistema.condicoes.adicionar(item, TODAS, salvar=False, som=opcoes.som)
         except (ErroExpressao, ValueError) as erro:
             sistema.avisos_partida.append("condição %r ignorada: %s" % (item, erro))
     for aviso in sistema.avisos_partida:
