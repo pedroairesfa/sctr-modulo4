@@ -3,8 +3,9 @@
 Projeto da disciplina Sistemas Computacionais em Tempo Real (FEELT/UFU), parte de um sistema
 supervisório de subestação dividido em seis módulos.
 
-O usuário cadastra condições parecidas com uma query, cada uma com um ID numérico, sobre os dados que
-circulam na rede. Quando uma condição passa a valer, a interface mostra `<ID> condição atendida!`, e
+O usuário cadastra condições parecidas com uma query sobre os dados que
+circulam na rede; cada uma recebe um ID numérico automático. Quando uma condição passa a valer, a
+interface mostra `<ID> condição atendida!` (com um som, se marcado no cadastro), e
 um relatório é enviado ao Módulo 3 (IHM).
 
 ```
@@ -15,7 +16,7 @@ Módulo 2 (proteção) ── trip 50/51 ────▶ ┘
 
 ## Requisitos atendidos
 
-- Interface para criar e remover condições com ID, com campos dos JSONs dos Módulos 1 e 2.
+- Interface para criar e remover condições, com ID automático e campos dos JSONs dos Módulos 1 e 2.
 - Uma thread independente por condição.
 - Aviso "ID condição atendida!" na mudança de estado, com contagem de eventos no total e por MU.
 - Relatório JSON ao Módulo 3 a cada 0,5 s e a cada mudança de estado.
@@ -37,7 +38,9 @@ python ferramentas/resumo_ensaio.py registros/ensaio_<data>.jsonl   # resumo do 
 python -m unittest                                 # testes
 ```
 
-As condições ficam salvas em `condicoes.json` e voltam na próxima execução.
+O ID de cada condição é atribuído na criação (1, 2, 3...) e não é reaproveitado depois de uma remoção.
+Marcando "Tocar som" no cadastro, a condição toca o alerta do sistema quando passa a ser atendida.
+As condições ficam salvas em `condicoes.json`, com ID e opção de som, e voltam na próxima execução.
 
 ## Condições
 
