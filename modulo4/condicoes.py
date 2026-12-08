@@ -22,13 +22,13 @@ TAM_MAX_ETIQUETA = 60
 
 def texto_do_aviso(aviso):
     """Aviso (hora, id, mu, ativa, expressão, etiqueta) em uma linha para a tela."""
-    hora, id_, mu, ativa, _, etiqueta = aviso
+    hora, _, mu, ativa, expressao, etiqueta = aviso
     onde = "" if mu == SEM_MU else " (%s)" % mu
-    nome = " %s:" % etiqueta if etiqueta else ""
+    nome = etiqueta or expressao                  # a etiqueta identifica a condição; sem ela, a expressão
     relogio = time.strftime("%H:%M:%S", time.localtime(hora))
     if ativa:
-        return "%s  %s%s condição atendida!%s" % (relogio, id_, nome, onde)
-    return "%s  %s%s deixou de ser atendida%s" % (relogio, id_, nome, onde)
+        return "%s  %s: condição atendida!%s" % (relogio, nome, onde)
+    return "%s  %s: deixou de ser atendida%s" % (relogio, nome, onde)
 
 
 COR_PADRAO = "#f6c7c7"   # rosa claro: destaque de condição atendida quando nenhuma cor é escolhida
@@ -54,13 +54,14 @@ def limpar_etiqueta(etiqueta):
 
 class Condicao(threading.Thread):
     def __init__(self, id_, texto, alvo, tabela, ao_mudar, intervalo_min_s=0.005, som=False, atraso_ms=0,
-                 relogio=time.monotonic, etiqueta="", cor=""):
+                 relogio=time.monotonic, etiqueta="", cor="", telegram=False):
         super().__init__(name="T_COND_%s" % id_, daemon=True)
         self.id = id_
         self.expressao = analisar(texto)
         self.alvo = alvo
         self.etiqueta = limpar_etiqueta(etiqueta)    # nome dado pelo usuário, ex.: "Curto no MU 1"
         self.cor = limpar_cor(cor)                   # destaque na tela quando atendida ("" = padrão)
+        self.telegram = bool(telegram)               # avisar pelo Telegram quando passa a ser atendida
         self.som = bool(som)          # tocar um som quando a condição passa a ser atendida
         atraso_ms = int(atraso_ms or 0)
         if atraso_ms < 0 or atraso_ms > 600000:
@@ -167,6 +168,7 @@ class Condicao(threading.Thread):
                 "alvo": self.alvo,
                 "etiqueta": self.etiqueta,
                 "cor": self.cor,
+                "telegram": self.telegram,
                 "som": self.som,
                 "atraso_ms": self.atraso_ms,
                 "aguardando": sorted(mu for mu in self._verdadeira_desde if self._estados.get(mu) is not True),
@@ -200,8 +202,10 @@ class GerenciadorCondicoes:
         self.mudou = threading.Event()      # acorda a thread de relatório
         self._proximo_id = 1                # IDs são automáticos e nunca reaproveitados na mesma execução
         self.relogio = time.monotonic       # trocado nos testes
+        self.notificador = None             # NotificadorTelegram, quando configurado
 
-    def adicionar(self, texto, alvo=TODAS, salvar=True, id_=None, som=False, atraso_ms=0, etiqueta="", cor=""):
+    def adicionar(self, texto, alvo=TODAS, salvar=True, id_=None, som=False, atraso_ms=0, etiqueta="", cor="",
+                  telegram=False):
         """Cria a condição e devolve-a. O ID é o próximo inteiro livre.
 
         id_ só é passado ao recarregar condições salvas, para que mantenham o ID.
@@ -218,7 +222,7 @@ class GerenciadorCondicoes:
             elif id_ in self._condicoes:
                 raise ValueError("já existe uma condição com o ID %s" % id_)
             condicao = Condicao(id_, texto, alvo, self.tabela, self._mudou, self.intervalo_min_s, som,
-                                atraso_ms, self.relogio, etiqueta, cor)
+                                atraso_ms, self.relogio, etiqueta, cor, telegram)
             self._proximo_id = max(self._proximo_id, int(id_) + 1)
             for _, nome in condicao.expressao.campos:
                 base, _, sufixo = nome.rpartition("_")
@@ -243,7 +247,8 @@ class GerenciadorCondicoes:
             self.salvar()
         return True
 
-    def editar(self, id_, texto, alvo=TODAS, som=False, atraso_ms=0, salvar=True, etiqueta="", cor=""):
+    def editar(self, id_, texto, alvo=TODAS, som=False, atraso_ms=0, salvar=True, etiqueta="", cor="",
+               telegram=False):
         """Troca a condição `id_` por uma nova com os valores dados, mantendo ID e posição.
 
         A nova condição é montada antes da troca: se a expressão ou o atraso forem
@@ -253,7 +258,7 @@ class GerenciadorCondicoes:
         id_ = str(id_)
         alvo = (alvo or TODAS).strip() or TODAS
         nova = Condicao(id_, texto, alvo, self.tabela, self._mudou, self.intervalo_min_s, som,
-                        atraso_ms, self.relogio, etiqueta, cor)
+                        atraso_ms, self.relogio, etiqueta, cor, telegram)
         with self._trava:
             antiga = self._condicoes.get(id_)
             if antiga is None:
@@ -287,7 +292,10 @@ class GerenciadorCondicoes:
             with self._trava:
                 self._eventos_total += 1
                 self._eventos_por_mu[mu] = self._eventos_por_mu.get(mu, 0) + 1
-        self.avisos.put((time.time(), condicao.id, mu, ativa, condicao.expressao.texto, condicao.etiqueta))
+        hora = time.time()
+        self.avisos.put((hora, condicao.id, mu, ativa, condicao.expressao.texto, condicao.etiqueta))
+        if ativa and condicao.telegram and self.notificador is not None:
+            self.notificador.avisar(condicao.id, condicao.etiqueta, condicao.expressao.texto, mu, hora)
         self.mudou.set()
 
     # ---- consultas -----------------------------------------------------------
@@ -335,7 +343,8 @@ class GerenciadorCondicoes:
         if not self.arquivo:
             return
         with self._trava:
-            dados = [{"id": c.id, "etiqueta": c.etiqueta, "cor": c.cor, "expressao": c.expressao.texto, "alvo": c.alvo,
+            dados = [{"id": c.id, "etiqueta": c.etiqueta, "cor": c.cor, "telegram": c.telegram,
+                      "expressao": c.expressao.texto, "alvo": c.alvo,
                       "som": c.som, "atraso_ms": c.atraso_ms}
                      for c in self._condicoes.values()]
         temporario = self.arquivo + ".tmp"
@@ -358,7 +367,7 @@ class GerenciadorCondicoes:
                 self.adicionar(item["expressao"], item.get("alvo", TODAS), salvar=False,
                                id_=item["id"], som=bool(item.get("som", False)),
                                atraso_ms=item.get("atraso_ms", 0), etiqueta=item.get("etiqueta", ""),
-                               cor=item.get("cor", ""))
+                               cor=item.get("cor", ""), telegram=bool(item.get("telegram", False)))
             except (KeyError, TypeError, ValueError) as erro:
                 erros.append("condição ignorada (%s): %s" % (item, erro))
         return erros

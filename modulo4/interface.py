@@ -102,28 +102,31 @@ class Janela:
         self.campo_atraso.grid(row=0, column=7, padx=2)
         self.marcar_som = tk.BooleanVar(value=False)
         ttk.Checkbutton(nova, text="Tocar som", variable=self.marcar_som).grid(row=0, column=8, padx=(10, 2))
+        self.marcar_telegram = tk.BooleanVar(value=False)
+        ttk.Checkbutton(nova, text="Telegram", variable=self.marcar_telegram).grid(row=0, column=9, padx=(6, 2))
         self._cor = ""                      # "" = cor padrão de destaque
         self.botao_cor = tk.Button(nova, text="Cor", width=5, relief="groove", command=self.escolher_cor)
-        self.botao_cor.grid(row=0, column=9, padx=(10, 2))
+        self.botao_cor.grid(row=0, column=10, padx=(10, 2))
         self._mostrar_cor()
         self._editando = None               # ID da condição em edição, ou None ao criar
         self.quadro_nova = nova
         self.botao_salvar = ttk.Button(nova, text="Adicionar", command=self.adicionar)
-        self.botao_salvar.grid(row=0, column=10, padx=(8, 2))
+        self.botao_salvar.grid(row=0, column=11, padx=(8, 2))
         self.botao_cancelar = ttk.Button(nova, text="Cancelar", command=self.cancelar_edicao)
-        self.botao_cancelar.grid(row=0, column=11, padx=(2, 8))
+        self.botao_cancelar.grid(row=0, column=12, padx=(2, 8))
         self.botao_cancelar.grid_remove()   # só aparece durante a edição
         ttk.Label(nova, text=AJUDA, foreground="#555555", justify="left").grid(
-            row=1, column=0, columnspan=12, sticky="w", padx=8)
+            row=1, column=0, columnspan=13, sticky="w", padx=8)
         self.rotulo_erro = ttk.Label(nova, text="", foreground="#b00020")
-        self.rotulo_erro.grid(row=2, column=0, columnspan=12, sticky="w", padx=8, pady=(0, 4))
+        self.rotulo_erro.grid(row=2, column=0, columnspan=13, sticky="w", padx=8, pady=(0, 4))
 
         quadro = ttk.LabelFrame(self.paineis, text="Condições (uma thread cada)")
         self.paineis.add(quadro, weight=3)
         quadro.columnconfigure(0, weight=1)
         quadro.rowconfigure(0, weight=1)
-        colunas = (("id", "ID", 35), ("etiqueta", "Etiqueta", 140), ("alvo", "MU alvo", 80),
+        colunas = (("etiqueta", "Etiqueta", 160), ("alvo", "MU alvo", 80),
                    ("expressao", "Condição", 240), ("atraso", "Atraso", 55), ("som", "Som", 40),
+                   ("telegram", "Telegram", 65),
                    ("estado", "Estado", 170), ("eventos", "Eventos", 60), ("mudanca", "Última mudança", 105))
         self.arvore = ttk.Treeview(quadro, columns=[c[0] for c in colunas], show="headings", height=20)
         for nome, titulo, largura in colunas:
@@ -218,15 +221,16 @@ class Janela:
             texto_atraso = self.campo_atraso.get().strip() or "0"
             if not texto_atraso.isdigit():
                 raise ValueError("o atraso deve ser um número inteiro de milissegundos, não %r" % texto_atraso)
-            opcoes = dict(som=self.marcar_som.get(), atraso_ms=int(texto_atraso),
+            opcoes = dict(som=self.marcar_som.get(), telegram=self.marcar_telegram.get(), atraso_ms=int(texto_atraso),
                           etiqueta=self.campo_etiqueta.get(), cor=self._cor)
             if self._editando is None:
                 condicao = condicoes.adicionar(self.campo_expressao.get(), alvo, **opcoes)
-                mensagem = "Condição %s%s criada%s." % (condicao.id, " (%s)" % condicao.etiqueta if condicao.etiqueta else "",
-                                                       ", com som" if condicao.som else "")
+                mensagem = "Condição %s criada%s." % ("\"%s\"" % condicao.etiqueta if condicao.etiqueta else "nova",
+                                                     ", com som" if condicao.som else "")
             else:
                 condicao = condicoes.editar(self._editando, self.campo_expressao.get(), alvo, **opcoes)
-                mensagem = "Condição %s alterada; a contagem de eventos recomeçou." % condicao.id
+                mensagem = "Condição%s alterada; a contagem de eventos recomeçou." % (
+                    " \"%s\"" % condicao.etiqueta if condicao.etiqueta else "")
         except (ErroExpressao, ValueError, OSError) as erro:
             acao = "Condição recusada" if self._editando is None else "Alteração recusada (a condição antiga continua)"
             self.rotulo_erro.configure(text="%s: %s" % (acao, erro), foreground="#b00020")
@@ -254,7 +258,8 @@ class Janela:
         self._mostrar_cor()
         self.campo_atraso.set(str(resumo["atraso_ms"]))
         self.marcar_som.set(resumo["som"])
-        self.quadro_nova.configure(text="Editando a condição %s" % resumo["id"])
+        self.marcar_telegram.set(resumo["telegram"])
+        self.quadro_nova.configure(text="Editando: %s" % (resumo["etiqueta"] or resumo["expressao"]))
         self.botao_salvar.configure(text="Salvar alteração")
         self.botao_cancelar.grid()
         self.rotulo_erro.configure(text="")
@@ -294,6 +299,7 @@ class Janela:
         self.campo_alvo.set(ROTULO_TODAS)
         self.campo_expressao.delete(0, "end")
         self.marcar_som.set(False)
+        self.marcar_telegram.set(False)
         self.campo_atraso.set("0")
         self.quadro_nova.configure(text="Nova condição")
         self.botao_salvar.configure(text="Adicionar")
@@ -362,8 +368,9 @@ class Janela:
             hora = time.strftime("%H:%M:%S", time.localtime(mudanca)) if mudanca else "—"
             alvo = ROTULO_TODAS if resumo["alvo"] == TODAS else resumo["alvo"]
             som = "sim" if resumo["som"] else "—"
+            telegram = "sim" if resumo["telegram"] else "—"
             atraso = "%d ms" % resumo["atraso_ms"] if resumo["atraso_ms"] else "—"
-            linhas[resumo["id"]] = ((resumo["id"], resumo["etiqueta"] or "—", alvo, resumo["expressao"], atraso, som, estado,
+            linhas[resumo["id"]] = ((resumo["etiqueta"] or "—", alvo, resumo["expressao"], atraso, som, telegram, estado,
                                      resumo["eventos"], hora),
                                     (self._tag_cor(resumo["cor"] or COR_PADRAO),) if atendida else ())
         self._sincronizar(self.arvore, linhas)
@@ -419,6 +426,7 @@ class Janela:
         rede = sistema.recepcao.erro_rede or sistema.relatorio.erro_rede
         partes = [
             "rede: " + ("FALHA (%s), tentando de novo" % rede if rede else "ok"),
+            sistema.estado_telegram(),
             "pacotes: %d (%.0f/s)" % (sistema.recepcao.recebidos, self._taxa),
             "inválidos: %d" % sistema.recepcao.invalidos,
             "eventos: %d" % total,

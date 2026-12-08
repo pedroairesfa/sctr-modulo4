@@ -399,7 +399,7 @@ class TestCondicoes(unittest.TestCase):
             sem.avaliar_agora()
             avisos = [gerenciador.avisos.get(timeout=1.0) for _ in range(2)]
             textos = sorted(texto_do_aviso(a)[10:] for a in avisos)
-            self.assertEqual(textos, ["1 Curto no MU 1: condição atendida! (MU-01)", "2 condição atendida! (MU-01)"])
+            self.assertEqual(textos, ["Curto no MU 1: condição atendida! (MU-01)", "Ib > 50 A: condição atendida! (MU-01)"])
             relatorio = ThreadRelatorio(gerenciador, ["127.0.0.1:9"]).montar()
             self.assertEqual([(c["descricao"], c["etiqueta"], c["expressao"]) for c in relatorio["condicoesAtendidas"]],
                              [("Curto no MU 1", "Curto no MU 1", "Ia > 50 A"), ("Ib > 50 A", "", "Ib > 50 A")])
