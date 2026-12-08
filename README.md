@@ -4,7 +4,7 @@ Projeto da disciplina Sistemas Computacionais em Tempo Real (FEELT/UFU), parte d
 supervisório de subestação dividido em seis módulos.
 
 O usuário cadastra condições parecidas com uma query sobre os dados que
-circulam na rede. Quando uma condição passa a valer, a interface mostra `<etiqueta>: condição atendida!`
+circulam na rede. Quando uma condição passa a valer, a interface mostra `<ID> <etiqueta>: condição atendida!`
 (com som e aviso pelo Telegram, se marcados no cadastro), e
 um relatório é enviado ao Módulo 3 (IHM).
 
@@ -29,7 +29,7 @@ Módulo 6 (chaves)   ── EST_CHAVE ─────▶ ┘
 
 - Interface para criar, editar e remover condições, com ID automático e campos dos JSONs dos Módulos 1, 2 e 6.
 - Uma thread independente por condição.
-- Aviso "condição atendida!" na mudança de estado, com contagem de eventos no total e por MU.
+- Aviso "ID condição atendida!" na mudança de estado, com contagem de eventos no total e por MU.
 - Relatório JSON ao Módulo 3 a cada 0,5 s e a cada mudança de estado.
 
 O aviso por WhatsApp (optativo) foi trocado por um aviso pelo Telegram, de configuração mais simples.
@@ -51,9 +51,9 @@ Cada condição pode ter uma **etiqueta** (até 60 caracteres, ex.: "Curto no MU
 nos avisos e no relatório: o Módulo 3 recebe a etiqueta em `descricao` (ou a expressão, se não houver).
 O botão **Cor** escolhe a cor com que a linha da condição e o seu aviso ficam destacados quando ela é
 atendida (sem escolha, rosa claro); a cor também segue no relatório, no campo `cor`.
-Cada condição recebe um ID numérico na criação (1, 2, 3...), que não aparece na janela: ele identifica a
-condição no `condicoes.json` e no relatório ao Módulo 3 (`idCondicao`) e não é reaproveitado depois de
-uma remoção.
+Cada condição recebe um ID numérico na criação (1, 2, 3...), mostrado na tabela e nos avisos; ele também
+identifica a condição no `condicoes.json` e no relatório ao Módulo 3 (`idCondicao`) e não é reaproveitado
+depois de uma remoção.
 "Editar selecionada" (ou dois cliques na linha) carrega a condição no formulário; ao salvar, ela mantém
 o ID e a posição, e a contagem de eventos recomeça. Uma alteração inválida é recusada e a antiga continua.
 Marcando "Tocar som" no cadastro, a condição toca o alerta do sistema quando passa a ser atendida.
