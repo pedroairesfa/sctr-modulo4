@@ -3,7 +3,8 @@
 Uma linha JSON por ocorrência (formato JSON Lines):
     {"t": 1796496341.123, "dir": "rx", "ip": "10.10.85.8", "porta": 8080, "dados": "..."}
     {"t": ..., "dir": "tx", "destino": "10.10.94.176:8080", "dados": "..."}
-    {"t": ..., "dir": "aviso", "id": "3", "mu": "MU-01", "ativa": true, "expressao": "Ia > 50 A"}
+    {"t": ..., "dir": "aviso", "id": "3", "mu": "MU-01", "ativa": true, "expressao": "Ia > 50 A",
+     "etiqueta": "Curto no MU 1"}
     {"t": ..., "dir": "captura", "arquivo": "captura_0001.png", "motivo": "aviso"}
 
 A escrita é feita por uma thread própria: quem registra só põe na fila e segue,
@@ -44,8 +45,9 @@ class Registro(threading.Thread):
     def enviado(self, destino, dados):
         self._por({"dir": "tx", "destino": destino, "dados": dados.decode("utf-8", "replace")})
 
-    def aviso(self, id_, mu, ativa, expressao):
-        self._por({"dir": "aviso", "id": id_, "mu": mu, "ativa": ativa, "expressao": expressao})
+    def aviso(self, id_, mu, ativa, expressao, etiqueta=""):
+        self._por({"dir": "aviso", "id": id_, "mu": mu, "ativa": ativa, "expressao": expressao,
+                   "etiqueta": etiqueta})
 
     def evento(self, tipo, **campos):
         campos["dir"] = tipo

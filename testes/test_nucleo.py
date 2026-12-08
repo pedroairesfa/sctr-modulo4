@@ -10,7 +10,7 @@ import tempfile
 import time
 import unittest
 
-from modulo4.condicoes import SEM_MU, GerenciadorCondicoes
+from modulo4.condicoes import SEM_MU, GerenciadorCondicoes, texto_do_aviso
 from modulo4.estado import TabelaValores
 from modulo4.recepcao import ThreadRecepcao, normalizar
 from modulo4.relatorio import ThreadRelatorio
@@ -170,7 +170,7 @@ class TestCondicoes(unittest.TestCase):
     def avisos(self):
         saida = []
         while not self.gerenciador.avisos.empty():
-            _, id_, mu, ativa, _ = self.gerenciador.avisos.get()
+            _, id_, mu, ativa, _, _ = self.gerenciador.avisos.get()
             saida.append((id_, mu, ativa))
         return saida
 
@@ -384,6 +384,32 @@ class TestCondicoes(unittest.TestCase):
             self.assertEqual([(r["id"], r["expressao"], r["atraso_ms"]) for r in segundo.resumo()],
                              [("1", 'MU-01.trip && CH-01.estado == "FECHADA"', 200), ("2", "Ib > 50 A", 0)])
 
+    def test_etiqueta_aparece_no_aviso_no_relatorio_e_no_arquivo(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            arquivo = os.path.join(pasta, "condicoes.json")
+            gerenciador = GerenciadorCondicoes(self.tabela, arquivo)
+            self.addCleanup(gerenciador.parar)
+            curto = gerenciador.adicionar("Ia > 50 A", etiqueta="  Curto   no MU 1 ")
+            sem = gerenciador.adicionar("Ib > 50 A")
+            self.assertEqual((curto.etiqueta, sem.etiqueta), ("Curto no MU 1", ""))
+            with self.assertRaises(ValueError):
+                gerenciador.adicionar("Ic > 1", etiqueta="x" * 61)
+            self.enviar(periodica("MU-01", 80, 80, 1))
+            curto.avaliar_agora()
+            sem.avaliar_agora()
+            avisos = [gerenciador.avisos.get(timeout=1.0) for _ in range(2)]
+            textos = sorted(texto_do_aviso(a)[10:] for a in avisos)
+            self.assertEqual(textos, ["1 Curto no MU 1: condição atendida! (MU-01)", "2 condição atendida! (MU-01)"])
+            relatorio = ThreadRelatorio(gerenciador, ["127.0.0.1:9"]).montar()
+            self.assertEqual([(c["descricao"], c["etiqueta"], c["expressao"]) for c in relatorio["condicoesAtendidas"]],
+                             [("Curto no MU 1", "Curto no MU 1", "Ia > 50 A"), ("Ib > 50 A", "", "Ib > 50 A")])
+            gerenciador.editar(sem.id, "Ib > 60 A", etiqueta="Sobrecarga fase B")
+            outro = GerenciadorCondicoes(self.tabela, arquivo)
+            self.addCleanup(outro.parar)
+            outro.carregar()
+            self.assertEqual([(r["id"], r["etiqueta"]) for r in outro.resumo()],
+                             [("1", "Curto no MU 1"), ("2", "Sobrecarga fase B")])
+
     def test_som_marcado_por_condicao(self):
         com = self.gerenciador.adicionar("Ia > 1", som=True)
         sem = self.gerenciador.adicionar("Ib > 1")
@@ -429,7 +455,8 @@ class TestCondicoes(unittest.TestCase):
         self.assertEqual(primeiro["tipo"], "RELATORIO_M4")
         self.assertEqual(primeiro["qtdCondicoes"], 2)
         self.assertEqual(primeiro["condicoesAtendidas"],
-                         [{"idCondicao": 7, "descricao": "Ia > 15", "mus": ["MU-01"]}])
+                         [{"idCondicao": 7, "descricao": "Ia > 15", "mus": ["MU-01"],
+                           "expressao": "Ia > 15", "etiqueta": ""}])
         self.assertEqual(segundo["condicoesAtendidas"], [])
         self.assertEqual((primeiro["sequencia"], segundo["sequencia"]), (1, 2))
         self.assertEqual(primeiro["eventosPorMU"], {"MU-01": 1})
@@ -473,7 +500,8 @@ class TestPontaAPonta(unittest.TestCase):
                 break
         self.assertTrue(relatorios, "nenhum relatório chegou")
         self.assertEqual(relatorios[-1]["condicoesAtendidas"],
-                         [{"idCondicao": 1, "descricao": "Ia > 15 A && trip", "mus": ["MU-01"]}])
+                         [{"idCondicao": 1, "descricao": "Ia > 15 A && trip", "mus": ["MU-01"],
+                           "expressao": "Ia > 15 A && trip", "etiqueta": ""}])
         aviso = gerenciador.avisos.get(timeout=1.0)
         self.assertEqual(aviso[1:4], ("1", "MU-01", True))
 

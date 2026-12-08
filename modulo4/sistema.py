@@ -71,8 +71,8 @@ class Sistema:
         self.recepcao.start()
         self.avisos_partida.extend(self.condicoes.carregar())
         if self.registro is not None:
-            self.registro.evento("condicoes", lista=[{"id": c["id"], "expressao": c["expressao"], "alvo": c["alvo"]}
-                                                     for c in self.condicoes.resumo()])
+            self.registro.evento("condicoes", lista=[{"id": c["id"], "etiqueta": c["etiqueta"], "expressao": c["expressao"],
+                                                      "alvo": c["alvo"]} for c in self.condicoes.resumo()])
         self.relatorio.start()
 
     def parar(self):

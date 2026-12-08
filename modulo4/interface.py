@@ -72,44 +72,48 @@ class Janela:
 
         nova = ttk.LabelFrame(raiz, text="Nova condição")
         nova.grid(row=0, column=0, sticky="ew", padx=8, pady=(8, 4))
-        nova.columnconfigure(3, weight=1)
-        ttk.Label(nova, text="MU alvo").grid(row=0, column=0, padx=(8, 2), pady=6)
-        self.campo_alvo = ttk.Combobox(nova, width=14, values=[ROTULO_TODAS])
+        nova.columnconfigure(5, weight=1)
+        ttk.Label(nova, text="Etiqueta").grid(row=0, column=0, padx=(8, 2), pady=6)
+        self.campo_etiqueta = ttk.Entry(nova, width=22)
+        self.campo_etiqueta.grid(row=0, column=1, padx=2)
+        self.campo_etiqueta.bind("<Return>", lambda _evento: self.adicionar())
+        ttk.Label(nova, text="MU alvo").grid(row=0, column=2, padx=(10, 2))
+        self.campo_alvo = ttk.Combobox(nova, width=12, values=[ROTULO_TODAS])
         self.campo_alvo.set(ROTULO_TODAS)
-        self.campo_alvo.grid(row=0, column=1, padx=2)
-        ttk.Label(nova, text="Condição").grid(row=0, column=2, padx=(10, 2))
+        self.campo_alvo.grid(row=0, column=3, padx=2)
+        ttk.Label(nova, text="Condição").grid(row=0, column=4, padx=(10, 2))
         self.campo_expressao = ttk.Entry(nova)
-        self.campo_expressao.grid(row=0, column=3, sticky="ew", padx=2)
+        self.campo_expressao.grid(row=0, column=5, sticky="ew", padx=2)
         self.campo_expressao.bind("<Return>", lambda _evento: self.adicionar())
-        ttk.Label(nova, text="Atraso (ms)").grid(row=0, column=4, padx=(10, 2))
+        ttk.Label(nova, text="Atraso (ms)").grid(row=0, column=6, padx=(10, 2))
         self.campo_atraso = ttk.Spinbox(nova, from_=0, to=600000, increment=100, width=7)
         self.campo_atraso.set("0")
-        self.campo_atraso.grid(row=0, column=5, padx=2)
+        self.campo_atraso.grid(row=0, column=7, padx=2)
         self.marcar_som = tk.BooleanVar(value=False)
-        ttk.Checkbutton(nova, text="Tocar som", variable=self.marcar_som).grid(row=0, column=6, padx=(10, 2))
+        ttk.Checkbutton(nova, text="Tocar som", variable=self.marcar_som).grid(row=0, column=8, padx=(10, 2))
         self._editando = None               # ID da condição em edição, ou None ao criar
         self.quadro_nova = nova
         self.botao_salvar = ttk.Button(nova, text="Adicionar", command=self.adicionar)
-        self.botao_salvar.grid(row=0, column=7, padx=(8, 2))
+        self.botao_salvar.grid(row=0, column=9, padx=(8, 2))
         self.botao_cancelar = ttk.Button(nova, text="Cancelar", command=self.cancelar_edicao)
-        self.botao_cancelar.grid(row=0, column=8, padx=(2, 8))
+        self.botao_cancelar.grid(row=0, column=10, padx=(2, 8))
         self.botao_cancelar.grid_remove()   # só aparece durante a edição
         ttk.Label(nova, text=AJUDA, foreground="#555555", justify="left").grid(
-            row=1, column=0, columnspan=9, sticky="w", padx=8)
+            row=1, column=0, columnspan=11, sticky="w", padx=8)
         self.rotulo_erro = ttk.Label(nova, text="", foreground="#b00020")
-        self.rotulo_erro.grid(row=2, column=0, columnspan=9, sticky="w", padx=8, pady=(0, 4))
+        self.rotulo_erro.grid(row=2, column=0, columnspan=11, sticky="w", padx=8, pady=(0, 4))
 
         quadro = ttk.LabelFrame(raiz, text="Condições (uma thread cada)")
         quadro.grid(row=1, column=0, sticky="nsew", padx=8, pady=4)
         quadro.columnconfigure(0, weight=1)
         quadro.rowconfigure(0, weight=1)
-        colunas = (("id", "ID", 50), ("alvo", "MU alvo", 90), ("expressao", "Condição", 330),
-                   ("atraso", "Atraso", 60), ("som", "Som", 45), ("estado", "Estado", 190), ("eventos", "Eventos", 65),
-                   ("mudanca", "Última mudança", 110))
+        colunas = (("id", "ID", 35), ("etiqueta", "Etiqueta", 140), ("alvo", "MU alvo", 80),
+                   ("expressao", "Condição", 240), ("atraso", "Atraso", 55), ("som", "Som", 40),
+                   ("estado", "Estado", 170), ("eventos", "Eventos", 60), ("mudanca", "Última mudança", 105))
         self.arvore = ttk.Treeview(quadro, columns=[c[0] for c in colunas], show="headings", height=8)
         for nome, titulo, largura in colunas:
             self.arvore.heading(nome, text=titulo)
-            self.arvore.column(nome, width=largura, anchor="w", stretch=(nome == "expressao"))
+            self.arvore.column(nome, width=largura, anchor="w", stretch=(nome in ("expressao", "etiqueta")))
         self.arvore.tag_configure("atendida", background="#f6c7c7")
         self.arvore.grid(row=0, column=0, sticky="nsew", padx=(6, 0), pady=6)
         barra = ttk.Scrollbar(quadro, orient="vertical", command=self.arvore.yview)
@@ -199,10 +203,12 @@ class Janela:
             texto_atraso = self.campo_atraso.get().strip() or "0"
             if not texto_atraso.isdigit():
                 raise ValueError("o atraso deve ser um número inteiro de milissegundos, não %r" % texto_atraso)
-            opcoes = dict(som=self.marcar_som.get(), atraso_ms=int(texto_atraso))
+            opcoes = dict(som=self.marcar_som.get(), atraso_ms=int(texto_atraso),
+                          etiqueta=self.campo_etiqueta.get())
             if self._editando is None:
                 condicao = condicoes.adicionar(self.campo_expressao.get(), alvo, **opcoes)
-                mensagem = "Condição %s criada%s." % (condicao.id, ", com som" if condicao.som else "")
+                mensagem = "Condição %s%s criada%s." % (condicao.id, " (%s)" % condicao.etiqueta if condicao.etiqueta else "",
+                                                       ", com som" if condicao.som else "")
             else:
                 condicao = condicoes.editar(self._editando, self.campo_expressao.get(), alvo, **opcoes)
                 mensagem = "Condição %s alterada; a contagem de eventos recomeçou." % condicao.id
@@ -227,13 +233,15 @@ class Janela:
         self.campo_alvo.set(ROTULO_TODAS if resumo["alvo"] == TODAS else resumo["alvo"])
         self.campo_expressao.delete(0, "end")
         self.campo_expressao.insert(0, resumo["expressao"])
+        self.campo_etiqueta.delete(0, "end")
+        self.campo_etiqueta.insert(0, resumo["etiqueta"])
         self.campo_atraso.set(str(resumo["atraso_ms"]))
         self.marcar_som.set(resumo["som"])
         self.quadro_nova.configure(text="Editando a condição %s" % resumo["id"])
         self.botao_salvar.configure(text="Salvar alteração")
         self.botao_cancelar.grid()
         self.rotulo_erro.configure(text="")
-        self.campo_expressao.focus_set()
+        self.campo_etiqueta.focus_set()
 
     def cancelar_edicao(self):
         self._limpar_formulario()
@@ -241,6 +249,7 @@ class Janela:
 
     def _limpar_formulario(self):
         self._editando = None
+        self.campo_etiqueta.delete(0, "end")
         self.campo_alvo.set(ROTULO_TODAS)
         self.campo_expressao.delete(0, "end")
         self.marcar_som.set(False)
@@ -356,7 +365,7 @@ class Janela:
             alvo = ROTULO_TODAS if resumo["alvo"] == TODAS else resumo["alvo"]
             som = "sim" if resumo["som"] else "—"
             atraso = "%d ms" % resumo["atraso_ms"] if resumo["atraso_ms"] else "—"
-            linhas[resumo["id"]] = ((resumo["id"], alvo, resumo["expressao"], atraso, som, estado,
+            linhas[resumo["id"]] = ((resumo["id"], resumo["etiqueta"] or "—", alvo, resumo["expressao"], atraso, som, estado,
                                      resumo["eventos"], hora),
                                     ("atendida",) if atendida else ())
         self._sincronizar(self.arvore, linhas)

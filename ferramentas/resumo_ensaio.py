@@ -113,10 +113,11 @@ def resumir(caminho):
         "",
         "## Condições ativas no início",
         "",
-        "| ID | Condição | MU alvo |",
-        "|---|---|---|",
+        "| ID | Etiqueta | Condição | MU alvo |",
+        "|---|---|---|---|",
     ]
-    linhas += ["| %s | `%s` | %s |" % (c["id"], c["expressao"], c["alvo"]) for c in condicoes] or ["| — | — | — |"]
+    linhas += ["| %s | %s | `%s` | %s |" % (c["id"], c.get("etiqueta") or "—", c["expressao"], c["alvo"])
+               for c in condicoes] or ["| — | — | — | — |"]
     for item in extras:
         if item["dir"] == "condicao_criada":
             linhas.append("\nCriada às %s: %s `%s` (alvo %s)" % (hora(item["t"]), item["id"], item["expressao"], item["alvo"]))
@@ -157,10 +158,11 @@ def resumir(caminho):
 
     linhas += ["", "## Avisos (mudanças de estado das condições)", ""]
     if avisos:
-        linhas += ["| Hora | ID | MU | Estado | Condição |", "|---|---|---|---|---|"]
+        linhas += ["| Hora | ID | Etiqueta | MU | Estado | Condição |", "|---|---|---|---|---|---|"]
         for a in avisos:
-            linhas.append("| %s | %s | %s | %s | `%s` |" % (
-                hora(a["t"]), a["id"], a["mu"], "atendida" if a["ativa"] else "deixou de ser atendida", a["expressao"]))
+            linhas.append("| %s | %s | %s | %s | %s | `%s` |" % (
+                hora(a["t"]), a["id"], a.get("etiqueta") or "—", a["mu"],
+                "atendida" if a["ativa"] else "deixou de ser atendida", a["expressao"]))
         contagem = collections.Counter((a["id"], a["mu"]) for a in avisos if a["ativa"])
         linhas += ["", "Eventos (ativações) por condição e MU: " +
                    ", ".join("%s/%s: %d" % (i, m, n) for (i, m), n in sorted(contagem.items()))]
