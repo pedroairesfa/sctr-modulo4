@@ -117,11 +117,11 @@ class Janela:
         self.rotulo_erro = ttk.Label(nova, text="", foreground="#b00020")
         self.rotulo_erro.grid(row=2, column=0, columnspan=13, sticky="w", padx=8, pady=(0, 4))
 
-        quadro = ttk.LabelFrame(self.paineis, text="Condições (uma thread cada)")
+        quadro = ttk.LabelFrame(self.paineis, text="Condições")
         self.paineis.add(quadro, weight=3)
         quadro.columnconfigure(0, weight=1)
         quadro.rowconfigure(0, weight=1)
-        colunas = (("etiqueta", "Etiqueta", 180),
+        colunas = (("id", "ID", 40), ("etiqueta", "Etiqueta", 180),
                    ("expressao", "Condição", 240), ("atraso", "Atraso", 55), ("som", "Som", 40),
                    ("telegram", "Telegram", 65),
                    ("estado", "Estado", 170), ("eventos", "Eventos", 60), ("mudanca", "Última mudança", 105))
@@ -159,7 +159,7 @@ class Janela:
         abas = ttk.Notebook(baixo)
         abas.grid(row=0, column=1, sticky="nsew", padx=(4, 0))
         mus = ttk.Frame(abas)
-        abas.add(mus, text="MUs conhecidas")
+        abas.add(mus, text="MUs")
         mus.columnconfigure(0, weight=1)
         mus.rowconfigure(0, weight=1)
         colunas = (("mu", "MU", 70), ("estado", "Estado", 90), ("ia", "Ia (A)", 60), ("ib", "Ib (A)", 60),
@@ -220,12 +220,11 @@ class Janela:
                           etiqueta=self.campo_etiqueta.get(), cor=self._cor)
             if self._editando is None:
                 condicao = condicoes.adicionar(self.campo_expressao.get(), alvo, **opcoes)
-                mensagem = "Condição %s criada%s." % ("\"%s\"" % condicao.etiqueta if condicao.etiqueta else "nova",
-                                                     ", com som" if condicao.som else "")
+                mensagem = "Condição %s%s criada%s." % (condicao.id, " (%s)" % condicao.etiqueta if condicao.etiqueta else "",
+                                                       ", com som" if condicao.som else "")
             else:
                 condicao = condicoes.editar(self._editando, self.campo_expressao.get(), alvo, **opcoes)
-                mensagem = "Condição%s alterada; a contagem de eventos recomeçou." % (
-                    " \"%s\"" % condicao.etiqueta if condicao.etiqueta else "")
+                mensagem = "Condição %s alterada; a contagem de eventos recomeçou." % condicao.id
         except (ErroExpressao, ValueError, OSError) as erro:
             acao = "Condição recusada" if self._editando is None else "Alteração recusada (a condição antiga continua)"
             self.rotulo_erro.configure(text="%s: %s" % (acao, erro), foreground="#b00020")
@@ -254,7 +253,7 @@ class Janela:
         self.campo_atraso.set(str(resumo["atraso_ms"]))
         self.marcar_som.set(resumo["som"])
         self.marcar_telegram.set(resumo["telegram"])
-        self.quadro_nova.configure(text="Editando: %s" % (resumo["etiqueta"] or resumo["expressao"]))
+        self.quadro_nova.configure(text="Editando a condição %s" % resumo["id"])
         self.botao_salvar.configure(text="Salvar alteração")
         self.botao_cancelar.grid()
         self.rotulo_erro.configure(text="")
@@ -364,7 +363,7 @@ class Janela:
             som = "sim" if resumo["som"] else "—"
             telegram = "sim" if resumo["telegram"] else "—"
             atraso = "%d ms" % resumo["atraso_ms"] if resumo["atraso_ms"] else "—"
-            linhas[resumo["id"]] = ((resumo["etiqueta"] or "—", resumo["expressao"], atraso, som, telegram, estado,
+            linhas[resumo["id"]] = ((resumo["id"], resumo["etiqueta"] or "—", resumo["expressao"], atraso, som, telegram, estado,
                                      resumo["eventos"], hora),
                                     (self._tag_cor(resumo["cor"] or COR_PADRAO),) if atendida else ())
         self._sincronizar(self.arvore, linhas)

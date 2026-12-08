@@ -22,13 +22,13 @@ TAM_MAX_ETIQUETA = 60
 
 def texto_do_aviso(aviso):
     """Aviso (hora, id, mu, ativa, expressão, etiqueta) em uma linha para a tela."""
-    hora, _, mu, ativa, expressao, etiqueta = aviso
+    hora, id_, mu, ativa, _, etiqueta = aviso
     onde = "" if mu == SEM_MU else " (%s)" % mu
-    nome = etiqueta or expressao                  # a etiqueta identifica a condição; sem ela, a expressão
+    nome = " %s:" % etiqueta if etiqueta else ""
     relogio = time.strftime("%H:%M:%S", time.localtime(hora))
     if ativa:
-        return "%s  %s: condição atendida!%s" % (relogio, nome, onde)
-    return "%s  %s: deixou de ser atendida%s" % (relogio, nome, onde)
+        return "%s  %s%s condição atendida!%s" % (relogio, id_, nome, onde)
+    return "%s  %s%s deixou de ser atendida%s" % (relogio, id_, nome, onde)
 
 
 COR_PADRAO = "#f6c7c7"   # rosa claro: destaque de condição atendida quando nenhuma cor é escolhida
