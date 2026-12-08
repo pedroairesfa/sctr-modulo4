@@ -38,6 +38,8 @@ python ferramentas/resumo_ensaio.py registros/ensaio_<data>.jsonl   # resumo do 
 python -m unittest                                 # testes
 ```
 
+Cada condição pode ter uma **etiqueta** (até 60 caracteres, ex.: "Curto no MU 1"), que aparece na tabela,
+nos avisos e no relatório: o Módulo 3 recebe a etiqueta em `descricao` (ou a expressão, se não houver).
 O ID de cada condição é atribuído na criação (1, 2, 3...) e não é reaproveitado depois de uma remoção.
 "Editar selecionada" (ou dois cliques na linha) carrega a condição no formulário; ao salvar, ela mantém
 o ID e a posição, e a contagem de eventos recomeça. Uma alteração inválida é recusada e a antiga continua.
@@ -95,7 +97,8 @@ Relatório enviado:
 
 ```json
 {"tipo":"RELATORIO_M4","sequencia":15,"timestampMs":1796496341000,"qtdCondicoes":3,
- "condicoesAtendidas":[{"idCondicao":1,"descricao":"Ia > 3 A","mus":["MU-01"]}],
+ "condicoesAtendidas":[{"idCondicao":1,"descricao":"Curto no MU 1","mus":["MU-01"],
+                        "expressao":"Ia > 50 A","etiqueta":"Curto no MU 1"}],
  "eventosTotal":3,"eventosPorMU":{"MU-01":3}}
 ```
 
