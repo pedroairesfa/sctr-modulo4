@@ -61,7 +61,7 @@ As condições ficam salvas em `condicoes.json`, com ID e opção de som, e volt
 
 ## Condições
 
-Exemplo: `Ia > 15 A && Ic,min > 3 A && trip`
+Exemplo: `MU-01.Ia > 50 A && MU-01.Ic,min > 3 A && MU-01.trip`
 
 | Elemento | Opções |
 |---|---|
@@ -71,11 +71,12 @@ Exemplo: `Ia > 15 A && Ic,min > 3 A && trip`
 | Proteção | `trip`, `trip50`, `trip51` |
 | Estado da MU | `evento`, `erro` |
 | Agregados em 1 s | `Ia,min`, `Ia,max`, `Ia,med` |
-| Outra MU | `MU-02.Ia` |
+| MU específica | `MU-01.Ia`, `MU-02.trip` |
 | Chave do Módulo 6 | `CH-01.estado == "ABERTA"`, `CH-01.bloqueadaTrip` |
 | Qualquer campo do JSON | `estado`, `rmsRapido_A`, `iref_B`... (objetos aninhados viram `pai_filho`) |
 
-Com MU alvo `*`, a condição é avaliada separadamente para cada MU. Se faltar um dado (MU sem
+Cada campo leva o nome da MU na frente (`MU-01.Ia`). Sem o prefixo (`Ia > 50 A`), a condição é
+avaliada separadamente para cada MU, e o aviso diz qual atendeu. Se faltar um dado (MU sem
 telemetria há mais de 1 s ou chave sem `EST_CHAVE` há mais de 3 s, por exemplo), a condição não é
 atendida.
 
