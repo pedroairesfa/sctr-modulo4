@@ -10,13 +10,24 @@ um relatório é enviado ao Módulo 3 (IHM).
 
 ```
 Módulo 1 (MU)       ── medições RMS ──▶ ┐
-                                        ├─▶ Módulo 4 ── RELATORIO_M4 ──▶ Módulo 3 (IHM)
-Módulo 2 (proteção) ── trip 50/51 ────▶ ┘
+Módulo 2 (proteção) ── trip 50/51 ────▶ ├─▶ Módulo 4 ── RELATORIO_M4 ──▶ Módulo 3 (IHM)
+Módulo 6 (chaves)   ── EST_CHAVE ─────▶ ┘
 ```
+
+## Os seis módulos
+
+| Módulo | Função | Repositório |
+|---|---|---|
+| 1 – MU | medição trifásica de corrente e envio dos valores RMS | [Lucas-Lofrano/SCTR](https://github.com/Lucas-Lofrano/SCTR) |
+| 2 – Proteção | detecção de curto pelas funções ANSI 50 e 51 e envio do trip | [felipeft2/sctr](https://github.com/felipeft2/sctr) |
+| 3 – IHM | gráficos das MUs, unifilar, mapa, alarmes e comando das chaves | [gabrielgomes16/projeto-scrtr-modulo3](https://github.com/gabrielgomes16/projeto-scrtr-modulo3) |
+| 4 – Filtragem | condições do usuário sobre os pacotes da rede (este repositório) | [pedroairesfa/sctr-modulo4](https://github.com/pedroairesfa/sctr-modulo4) |
+| 5 – CEP | gerador de eventos da cidade e regras de processamento de eventos complexos | [luisaqm98/SCTR_modulo5](https://github.com/luisaqm98/SCTR_modulo5) |
+| 6 – Atuador | relé que abre e fecha a chave e informa o estado dela | [luisf-eb/sctr](https://github.com/luisf-eb/sctr) |
 
 ## Requisitos atendidos
 
-- Interface para criar e remover condições, com ID automático e campos dos JSONs dos Módulos 1 e 2.
+- Interface para criar, editar e remover condições, com ID automático e campos dos JSONs dos Módulos 1, 2 e 6.
 - Uma thread independente por condição.
 - Aviso "ID condição atendida!" na mudança de estado, com contagem de eventos no total e por MU.
 - Relatório JSON ao Módulo 3 a cada 0,5 s e a cada mudança de estado.
@@ -104,7 +115,7 @@ Relatório enviado:
 
 ## Testar tudo no mesmo computador
 
-Repositórios dos outros módulos:
+O que usar de cada módulo neste teste (repositórios em [Os seis módulos](#os-seis-módulos)):
 
 | Módulo | Repositório | O que usar |
 |---|---|---|
