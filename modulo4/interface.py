@@ -15,10 +15,10 @@ from .som import tocar as tocar_som
 
 PERIODO_TELA_MS = 100
 MAX_AVISOS = 500
-ROTULO_TODAS = "* (cada MU)"
-AJUDA = ("Exemplo: Ia > 15 A && Ic,min > 3 A && trip        Operadores: > < >= <= = !=  &&  ||  !  ( )\n"
+AJUDA = ("Exemplo: MU-01.Ia > 50 A && MU-01.trip        Operadores: > < >= <= = !=  &&  ||  !  ( )\n"
          "Campos: Ia Ib Ic trip trip50 trip51 evento erro, ou qualquer campo do JSON (rmsRapido_A, estado...)\n"
-         "Sufixos: ,min ,max ,med (janela de 1 s)        Outra MU ou chave: MU-02.Ia, CH-01.estado == \"ABERTA\"\n"
+         "Sufixos: ,min ,max ,med (janela de 1 s)        Chave: CH-01.estado == \"ABERTA\"        "
+         "Sem o prefixo da MU (Ia > 50 A), a condição vale para cada MU separadamente\n"
          "Atraso: a condição só conta como atendida se ficar verdadeira sem parar por esse tempo")
 
 
@@ -88,10 +88,7 @@ class Janela:
         self.campo_etiqueta = ttk.Entry(nova, width=22)
         self.campo_etiqueta.grid(row=0, column=1, padx=2)
         self.campo_etiqueta.bind("<Return>", lambda _evento: self.adicionar())
-        ttk.Label(nova, text="MU alvo").grid(row=0, column=2, padx=(10, 2))
-        self.campo_alvo = ttk.Combobox(nova, width=12, values=[ROTULO_TODAS])
-        self.campo_alvo.set(ROTULO_TODAS)
-        self.campo_alvo.grid(row=0, column=3, padx=2)
+        self._alvo_editando = TODAS          # a edição mantém o alvo que a condição já tinha
         ttk.Label(nova, text="Condição").grid(row=0, column=4, padx=(10, 2))
         self.campo_expressao = ttk.Entry(nova)
         self.campo_expressao.grid(row=0, column=5, sticky="ew", padx=2)
@@ -124,7 +121,7 @@ class Janela:
         self.paineis.add(quadro, weight=3)
         quadro.columnconfigure(0, weight=1)
         quadro.rowconfigure(0, weight=1)
-        colunas = (("etiqueta", "Etiqueta", 160), ("alvo", "MU alvo", 80),
+        colunas = (("etiqueta", "Etiqueta", 180),
                    ("expressao", "Condição", 240), ("atraso", "Atraso", 55), ("som", "Som", 40),
                    ("telegram", "Telegram", 65),
                    ("estado", "Estado", 170), ("eventos", "Eventos", 60), ("mudanca", "Última mudança", 105))
@@ -213,9 +210,7 @@ class Janela:
 
     def adicionar(self):
         """Cria a condição do formulário ou, em edição, salva a alteração."""
-        alvo = self.campo_alvo.get().strip()
-        if not alvo or alvo.startswith("*"):
-            alvo = TODAS
+        alvo = TODAS if self._editando is None else self._alvo_editando
         condicoes = self.sistema.condicoes
         try:
             texto_atraso = self.campo_atraso.get().strip() or "0"
@@ -249,7 +244,7 @@ class Janela:
         if resumo is None:
             return
         self._editando = resumo["id"]
-        self.campo_alvo.set(ROTULO_TODAS if resumo["alvo"] == TODAS else resumo["alvo"])
+        self._alvo_editando = resumo["alvo"]
         self.campo_expressao.delete(0, "end")
         self.campo_expressao.insert(0, resumo["expressao"])
         self.campo_etiqueta.delete(0, "end")
@@ -296,7 +291,7 @@ class Janela:
         self._cor = ""
         self._mostrar_cor()
         self.campo_etiqueta.delete(0, "end")
-        self.campo_alvo.set(ROTULO_TODAS)
+        self._alvo_editando = TODAS
         self.campo_expressao.delete(0, "end")
         self.marcar_som.set(False)
         self.marcar_telegram.set(False)
@@ -366,11 +361,10 @@ class Janela:
             estado, atendida = texto_estado(resumo["estados"], resumo["aguardando"])
             mudanca = resumo["ultima_mudanca"]
             hora = time.strftime("%H:%M:%S", time.localtime(mudanca)) if mudanca else "—"
-            alvo = ROTULO_TODAS if resumo["alvo"] == TODAS else resumo["alvo"]
             som = "sim" if resumo["som"] else "—"
             telegram = "sim" if resumo["telegram"] else "—"
             atraso = "%d ms" % resumo["atraso_ms"] if resumo["atraso_ms"] else "—"
-            linhas[resumo["id"]] = ((resumo["etiqueta"] or "—", alvo, resumo["expressao"], atraso, som, telegram, estado,
+            linhas[resumo["id"]] = ((resumo["etiqueta"] or "—", resumo["expressao"], atraso, som, telegram, estado,
                                      resumo["eventos"], hora),
                                     (self._tag_cor(resumo["cor"] or COR_PADRAO),) if atendida else ())
         self._sincronizar(self.arvore, linhas)
@@ -391,7 +385,6 @@ class Janela:
                            eventos_por_mu.get(mu, 0), perdidos),
                           ("calada",) if online is False else ())
         self._sincronizar(self.arvore_mus, linhas)
-        self.campo_alvo.configure(values=[ROTULO_TODAS] + list(linhas))
 
     def atualizar_chaves(self):
         tabela = self.sistema.tabela
