@@ -72,6 +72,9 @@ class Sistema:
 
 
     def iniciar(self):
+        # Threads do módulo: T_RX (recepção), T_TELEGRAM (se configurado), uma
+        # T_COND_<ID> por condição (criadas ao carregar condicoes.json) e T_REL (relatório).
+        # A janela roda na thread principal.
         self.recepcao.start()
         if self.telegram is not None:
             self.telegram.start()

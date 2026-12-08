@@ -32,7 +32,11 @@ class TabelaValores:
     # ---- escrita (thread de recepção) ----------------------------------------
 
     def atualizar(self, escopo, campos, tipo="mu", telemetria=False):
-        """Junta `campos` ao que já se sabe de `escopo` e acorda os ouvintes."""
+        """Junta `campos` ao que já se sabe de `escopo` e acorda os ouvintes.
+
+        Os ouvintes são os Events das threads de condição: cada pacote novo acorda
+        todas, e cada uma decide sozinha se a sua condição mudou.
+        """
         agora = self._relogio()
         with self.trava:
             atual = self._campos.get(escopo)

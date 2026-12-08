@@ -1,5 +1,8 @@
 """Linguagem das condições do Módulo 4.
 
+REQUISITO 1 (condição tipo query sobre os campos dos JSONs): este arquivo
+transforma o texto digitado na interface numa árvore que as threads avaliam.
+
 Uma condição é um texto parecido com uma query, por exemplo:
 
     Ia > 15 A && Ic,min > 3 A && trip
@@ -216,6 +219,10 @@ def avaliar(arvore, resolver):
     """Avalia a árvore. resolver(escopo, nome) devolve o valor do campo ou None.
 
     Retorna True, False ou None (desconhecido: faltou algum campo necessário).
+
+    Lógica de três valores: "falso && desconhecido" é falso e "verdadeiro || desconhecido"
+    é verdadeiro, mas uma comparação com campo desconhecido não é nem verdadeira nem
+    falsa. Assim uma MU que parou de mandar dados não dispara a condição por engano.
     """
     tipo = arvore[0]
     if tipo == "e":

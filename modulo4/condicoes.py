@@ -3,6 +3,12 @@
 A thread dorme até a tabela de valores avisar que chegou dado novo, avalia a
 expressão para cada MU alvo e compara com o estado anterior. Só a mudança de
 estado gera aviso ("<ID> condição atendida!") e conta como evento.
+
+Requisitos do professor neste arquivo (procure por "REQUISITO"):
+  1. condição tipo query com ID       -> GerenciadorCondicoes.adicionar (ID automático)
+  2. mostrar "ID condição atendida!"  -> texto_do_aviso e GerenciadorCondicoes._mudou
+  3. cada condição é uma thread       -> classe Condicao
+  4. aviso por mensagem (optativo)    -> GerenciadorCondicoes._mudou (Telegram)
 """
 import json
 import os
@@ -21,7 +27,11 @@ TAM_MAX_ETIQUETA = 60
 
 
 def texto_do_aviso(aviso):
-    """Aviso (hora, id, mu, ativa, expressão, etiqueta) em uma linha para a tela."""
+    """Aviso (hora, id, mu, ativa, expressão, etiqueta) em uma linha para a tela.
+
+    REQUISITO 2: é aqui que nasce o texto "<ID> condição atendida!", por exemplo
+    "21:46:03  16 Curto A: condição atendida! (MU-01)".
+    """
     hora, id_, mu, ativa, _, etiqueta = aviso
     onde = "" if mu == SEM_MU else " (%s)" % mu
     nome = " %s:" % etiqueta if etiqueta else ""
@@ -53,6 +63,12 @@ def limpar_etiqueta(etiqueta):
 
 
 class Condicao(threading.Thread):
+    """REQUISITO 3: uma condição = uma thread (nome T_COND_<ID>).
+
+    Cada thread tem a sua expressão, o seu estado por MU e os seus contadores.
+    Uma condição lenta ou com erro não atrasa nem derruba as outras.
+    """
+
     def __init__(self, id_, texto, alvo, tabela, ao_mudar, intervalo_min_s=0.005, atraso_ms=0,
                  relogio=time.monotonic, etiqueta="", cor="", telegram=False):
         super().__init__(name="T_COND_%s" % id_, daemon=True)
@@ -89,6 +105,9 @@ class Condicao(threading.Thread):
         self._acordar.set()
 
     def run(self):
+        # Laço da thread: dorme no Event até a recepção gravar um pacote novo na tabela
+        # (sem espera ocupada), avalia e volta a dormir. Também acorda a cada 0,25 s
+        # sozinha, para perceber uma MU que parou de mandar dados.
         self.tabela.registrar_ouvinte(self._acordar)
         try:
             while not self._parar.is_set():
@@ -126,6 +145,8 @@ class Condicao(threading.Thread):
 
     def avaliar_agora(self):
         """Uma passada de avaliação. Pública para os testes chamarem sem thread."""
+        # 1) Avalia a expressão para cada MU alvo (ou uma vez só, se todos os campos
+        #    têm escopo, como em CH-01.estado). Resultado: True, False ou None (sem dados).
         with self.tabela.trava:     # leitura coerente: nenhum pacote entra no meio
             resultados = {}
             for mu in self._alvos():
@@ -145,11 +166,14 @@ class Condicao(threading.Thread):
                         resultado = False           # verdadeira, mas ainda não confirmada
                 else:
                     self._verdadeira_desde.pop(mu, None)
+                # 2) Só a MUDANÇA de estado interessa (detecção de borda): uma condição
+                #    que continua verdadeira a cada pacote não gera aviso repetido.
                 antes = self._estados.get(mu)
                 self._estados[mu] = resultado
                 ativa = resultado is True
                 if ativa == (antes is True):
                     continue
+                # 3) Passou a ser atendida: conta um evento (total e por MU).
                 self._ultima_mudanca = time.time()
                 if ativa:
                     self._eventos += 1
@@ -205,6 +229,10 @@ class GerenciadorCondicoes:
     def adicionar(self, texto, alvo=TODAS, salvar=True, id_=None, atraso_ms=0, etiqueta="", cor="",
                   telegram=False):
         """Cria a condição e devolve-a. O ID é o próximo inteiro livre.
+
+        REQUISITO 1: a condição recebe um ID inteiro automático (1, 2, 3...), que não
+        é reaproveitado depois de uma remoção. A expressão é validada aqui (analisar):
+        texto inválido levanta erro e nenhuma thread é criada.
 
         id_ só é passado ao recarregar condições salvas, para que mantenham o ID.
         """
@@ -283,6 +311,13 @@ class GerenciadorCondicoes:
             condicao.join(timeout=2.0)
 
     def _mudou(self, condicao, mu, ativa):
+        """Chamado pela thread da condição quando o estado dela muda numa MU.
+
+        REQUISITO 2: põe o aviso na fila que a interface esvazia ("<ID> condição atendida!").
+        REQUISITO 4: se a condição está marcada com Telegram, manda a mensagem
+        (em outra thread, para não atrasar a avaliação).
+        Também acorda a thread de relatório, que manda um RELATORIO_M4 na hora.
+        """
         with self._trava:
             if self._condicoes.get(condicao.id) is not condicao:
                 return                      # condição removida ou trocada por uma edição

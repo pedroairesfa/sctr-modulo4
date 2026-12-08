@@ -122,6 +122,8 @@ class ThreadRelatorio(threading.Thread):
         self._ultimo_envio = time.monotonic()
 
     def run(self):
+        # Duas razões para enviar: o período de 0,5 s (heartbeat para o Módulo 3) e o
+        # Event "mudou", que as condições disparam quando mudam de estado.
         proximo = time.monotonic()
         mudou = self.gerenciador.mudou
         while not self._parar.is_set():

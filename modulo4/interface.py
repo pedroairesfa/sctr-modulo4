@@ -1,5 +1,9 @@
 """Interface gráfica (tkinter, biblioteca padrão).
 
+REQUISITO 1: formulário para cadastrar a condição (etiqueta, condição, atraso,
+Telegram, cor) e tabela com o ID de cada uma (Janela.adicionar).
+REQUISITO 2: lista de avisos com "<ID> condição atendida!" (Janela.esvaziar_avisos).
+
 A janela nunca é tocada pelas outras threads: a cada 100 ms ela mesma consulta
 o estado (condições, MUs, contadores) e esvazia a fila de avisos.
 """
@@ -206,7 +210,11 @@ class Janela:
     # ---- ações do usuário ----------------------------------------------------
 
     def adicionar(self):
-        """Cria a condição do formulário ou, em edição, salva a alteração."""
+        """Cria a condição do formulário ou, em edição, salva a alteração.
+
+        REQUISITO 1: o gerenciador dá o ID e sobe a thread da condição; se o texto
+        for inválido, a mensagem de erro aparece embaixo do formulário.
+        """
         alvo = TODAS if self._editando is None else self._alvo_editando
         condicoes = self.sistema.condicoes
         try:
@@ -326,6 +334,9 @@ class Janela:
             self.lista.delete(MAX_AVISOS, "end")
 
     def esvaziar_avisos(self):
+        # REQUISITO 2: as threads de condição põem os avisos numa fila (queue.Queue);
+        # só a thread da janela tira da fila e mostra, porque o tkinter não pode ser
+        # mexido por outras threads.
         condicoes = self.sistema.condicoes
         while True:
             try:

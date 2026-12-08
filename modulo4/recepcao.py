@@ -41,6 +41,10 @@ def id_mu_de(mcu_id, mapa, formato):
 def normalizar(pacote, mapa_mcu_id=None, formato_id_mu="MU-{:02d}"):
     """Traduz um pacote em (escopo, tipo_do_escopo, campos, e_telemetria).
 
+    REQUISITO 1 (campos dos JSONs dos outros módulos): cada chave do JSON recebido
+    vira um campo que as condições podem usar, sob o escopo de quem mandou
+    (MU-01.Ia, MU-01.trip, CH-01.estado...).
+
     Devolve None para o que deve ser ignorado (inclusive o próprio RELATORIO_M4,
     que volta pelo broadcast).
     """
@@ -49,6 +53,8 @@ def normalizar(pacote, mapa_mcu_id=None, formato_id_mu="MU-{:02d}"):
         return None
 
     if tipo in ("MED_PERIODICA", "MED_EVENTO"):
+        # Módulo 1 (MUs): correntes das três fases. Ia/Ib/Ic são atalhos para as
+        # condições; os campos originais do JSON (rmsA, rmsRapido_A...) também valem.
         id_mu = pacote.get("idMU")
         if not isinstance(id_mu, str) or not id_mu:
             return None
@@ -69,6 +75,7 @@ def normalizar(pacote, mapa_mcu_id=None, formato_id_mu="MU-{:02d}"):
     del campos["tipo"]                 # não sobrescreve o "tipo" da telemetria
 
     if tipo == "protection_event":
+        # Módulo 2 (proteção 50/51): o trip vira o campo "trip" da MU correspondente.
         # Hoje o Módulo 2 manda "mcu_id" inteiro; se passar a mandar o idMU do
         # Módulo 1 (em "idMU" ou no próprio "mcu_id"), ele é usado como está.
         mcu_id = campos.pop("mcu_id", None)

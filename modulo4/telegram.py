@@ -1,5 +1,8 @@
 """Aviso pelo Telegram quando uma condição marcada com "Telegram" passa a ser atendida.
 
+REQUISITO 4 (optativo): o professor sugeriu WhatsApp; usamos o Telegram, que tem
+API de bots gratuita e não precisa de conta comercial.
+
 Usa a API de bots do Telegram (https://core.telegram.org/bots/api), só com a
 biblioteca padrão. Configuração, uma vez:
 
