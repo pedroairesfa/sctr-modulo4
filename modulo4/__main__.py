@@ -44,12 +44,32 @@ def rodar_sem_gui(sistema, segundos, periodo_resumo_s=None):
         pass
 
 
+def testar_telegram(caminho_config):
+    """Manda uma mensagem pelo bot configurado e diz se deu certo."""
+    from .telegram import chamar_api, carregar_credenciais
+    config = carregar_config(caminho_config)
+    credenciais, motivo = carregar_credenciais(config["arquivo_telegram"])
+    if not credenciais:
+        print("Telegram não configurado: %s" % motivo, file=sys.stderr)
+        return 1
+    token, chat_id = credenciais
+    try:
+        chamar_api(token, "sendMessage", {"chat_id": chat_id, "text": "Módulo 4: mensagem de teste. O aviso pelo Telegram está funcionando."})
+    except OSError as erro:
+        print("Falhou: %s" % erro, file=sys.stderr)
+        return 1
+    print("Mensagem de teste enviada para o chat %s." % chat_id)
+    return 0
+
+
 def main(argumentos=None):
     analisador = argparse.ArgumentParser(prog="python -m modulo4", description="Módulo 4 do SCTR")
     analisador.add_argument("--config", default="config.json", help="arquivo de configuração (padrão: config.json)")
     analisador.add_argument("--sem-gui", action="store_true", help="não abre a janela; avisos no terminal")
     analisador.add_argument("--diagnostico", action="store_true",
                             help="como --sem-gui, mostrando a cada 2 s o que chegou de cada IP")
+    analisador.add_argument("--testar-telegram", action="store_true",
+                            help="manda uma mensagem de teste pelo bot configurado em telegram.json e sai")
     analisador.add_argument("--segundos", type=float, help="com --sem-gui: encerra depois desse tempo")
     analisador.add_argument("--condicao", action="append", default=[], metavar="EXPRESSAO",
                             help="cria uma condição na partida (pode repetir); o ID é automático")
@@ -61,6 +81,9 @@ def main(argumentos=None):
     for saida in (sys.stdout, sys.stderr):      # terminal sem UTF-8 não pode derrubar um aviso
         if hasattr(saida, "reconfigure"):
             saida.reconfigure(errors="replace")
+
+    if opcoes.testar_telegram:
+        return testar_telegram(opcoes.config)
 
     try:
         config = carregar_config(opcoes.config)

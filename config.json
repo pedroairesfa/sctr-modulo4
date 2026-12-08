@@ -10,5 +10,7 @@
   "intervalo_min_avaliacao_ms": 5,
   "formato_id_mu": "MU-{:02d}",
   "mapa_mcu_id": {},
-  "arquivo_condicoes": "condicoes.json"
+  "arquivo_condicoes": "condicoes.json",
+  "arquivo_telegram": "telegram.json",
+  "intervalo_telegram_s": 30
 }

@@ -2,3 +2,4 @@ __pycache__/
 *.pyc
 condicoes.json
 condicoes.json.tmp
+telegram.json
