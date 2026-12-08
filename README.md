@@ -40,6 +40,8 @@ python -m unittest                                 # testes
 
 Cada condição pode ter uma **etiqueta** (até 60 caracteres, ex.: "Curto no MU 1"), que aparece na tabela,
 nos avisos e no relatório: o Módulo 3 recebe a etiqueta em `descricao` (ou a expressão, se não houver).
+O botão **Cor** escolhe a cor com que a linha da condição e o seu aviso ficam destacados quando ela é
+atendida (sem escolha, rosa claro); a cor também segue no relatório, no campo `cor`.
 O ID de cada condição é atribuído na criação (1, 2, 3...) e não é reaproveitado depois de uma remoção.
 "Editar selecionada" (ou dois cliques na linha) carrega a condição no formulário; ao salvar, ela mantém
 o ID e a posição, e a contagem de eventos recomeça. Uma alteração inválida é recusada e a antiga continua.
