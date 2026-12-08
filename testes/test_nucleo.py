@@ -349,14 +349,14 @@ class TestCondicoes(unittest.TestCase):
         primeira.avaliar_agora()
         self.assertEqual(primeira.resumo()["eventos"], 1)
         self.avisos()
-        nova = self.gerenciador.editar("1", "Ia > 100 A", "MU-01", som=True, atraso_ms=300)
+        nova = self.gerenciador.editar("1", "Ia > 100 A", "MU-01", atraso_ms=300)
         nova.parar()
         nova.join(2.0)
         self.assertFalse(primeira.is_alive())        # a thread antiga parou
         self.assertEqual([r["id"] for r in self.gerenciador.resumo()], ["1", "2"])
         resumo = self.gerenciador.resumo()[0]
-        self.assertEqual((resumo["expressao"], resumo["alvo"], resumo["som"], resumo["atraso_ms"], resumo["eventos"]),
-                         ("Ia > 100 A", "MU-01", True, 300, 0))
+        self.assertEqual((resumo["expressao"], resumo["alvo"], resumo["atraso_ms"], resumo["eventos"]),
+                         ("Ia > 100 A", "MU-01", 300, 0))
         primeira.avaliar_agora()                     # a antiga não avisa mais nada
         nova.avaliar_agora()
         self.assertEqual(self.avisos(), [])
@@ -433,19 +433,11 @@ class TestCondicoes(unittest.TestCase):
             outro.carregar()
             self.assertEqual([(r["id"], r["cor"]) for r in outro.resumo()], [("1", "#ff0000"), ("2", "#00aa00")])
 
-    def test_som_marcado_por_condicao(self):
-        com = self.gerenciador.adicionar("Ia > 1", som=True)
-        sem = self.gerenciador.adicionar("Ib > 1")
-        self.assertTrue(self.gerenciador.som_de(com.id))
-        self.assertFalse(self.gerenciador.som_de(sem.id))
-        self.assertFalse(self.gerenciador.som_de("99"))
-        self.assertEqual([r["som"] for r in self.gerenciador.resumo()], [True, False])
-
     def test_condicoes_voltam_do_arquivo(self):
         with tempfile.TemporaryDirectory() as pasta:
             arquivo = os.path.join(pasta, "condicoes.json")
             primeiro = GerenciadorCondicoes(self.tabela, arquivo)
-            primeiro.adicionar("Ia > 15 A && trip", som=True)
+            primeiro.adicionar("Ia > 15 A && trip")
             primeiro.adicionar("Ic,max > 4", alvo="MU-02", atraso_ms=250)
             primeiro.adicionar("Ib > 1")
             primeiro.remover("3")
@@ -453,8 +445,8 @@ class TestCondicoes(unittest.TestCase):
             segundo = GerenciadorCondicoes(self.tabela, arquivo)
             self.addCleanup(segundo.parar)
             self.assertEqual(segundo.carregar(), [])
-            self.assertEqual([(r["id"], r["expressao"], r["alvo"], r["som"], r["atraso_ms"]) for r in segundo.resumo()],
-                             [("1", "Ia > 15 A && trip", "*", True, 0), ("2", "Ic,max > 4", "MU-02", False, 250)])
+            self.assertEqual([(r["id"], r["expressao"], r["alvo"], r["atraso_ms"]) for r in segundo.resumo()],
+                             [("1", "Ia > 15 A && trip", "*", 0), ("2", "Ic,max > 4", "MU-02", 250)])
             self.assertEqual(segundo.adicionar("Ia > 9", salvar=False).id, "3")
             with open(arquivo, "w", encoding="utf-8") as estragado:
                 estragado.write('[{"id": "1", "expressao": "Ia >"}, {"id": "2"}]')

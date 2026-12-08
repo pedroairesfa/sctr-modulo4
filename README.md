@@ -5,7 +5,7 @@ supervisório de subestação dividido em seis módulos.
 
 O usuário cadastra condições parecidas com uma query sobre os dados que
 circulam na rede. Quando uma condição passa a valer, a interface mostra `<ID> <etiqueta>: condição atendida!`
-(com som e aviso pelo Telegram, se marcados no cadastro), e
+(e avisa pelo Telegram, se marcado no cadastro), e
 um relatório é enviado ao Módulo 3 (IHM).
 
 ```
@@ -56,8 +56,7 @@ identifica a condição no `condicoes.json` e no relatório ao Módulo 3 (`idCon
 depois de uma remoção.
 "Editar selecionada" (ou dois cliques na linha) carrega a condição no formulário; ao salvar, ela mantém
 o ID e a posição, e a contagem de eventos recomeça. Uma alteração inválida é recusada e a antiga continua.
-Marcando "Tocar som" no cadastro, a condição toca o alerta do sistema quando passa a ser atendida.
-As condições ficam salvas em `condicoes.json`, com ID e opção de som, e voltam na próxima execução.
+As condições ficam salvas em `condicoes.json`, com ID e opções, e voltam na próxima execução.
 
 ## Condições
 
@@ -167,6 +166,5 @@ evento de corrente e `corrente 60` passa do pickup de 50 A da função 50 do Mó
 | `modulo4/condicoes.py` | uma thread por condição e detecção de mudança de estado |
 | `modulo4/relatorio.py` | thread que envia o `RELATORIO_M4` |
 | `modulo4/interface.py` | interface gráfica (tkinter) |
-| `modulo4/som.py` | alerta sonoro das condições marcadas com som |
 | `modulo4/telegram.py` | aviso pelo Telegram, em uma thread própria |
 | `ferramentas/` | emissor de trip e receptor de relatório para testes |

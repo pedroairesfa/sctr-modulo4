@@ -11,7 +11,6 @@ from tkinter import colorchooser, ttk
 from .condicoes import COR_PADRAO, SEM_MU, TODAS, texto_do_aviso
 from .expressao import ErroExpressao
 from .sistema import cabecalho, resumo_rede
-from .som import tocar as tocar_som
 
 PERIODO_TELA_MS = 100
 MAX_AVISOS = 500
@@ -97,10 +96,8 @@ class Janela:
         self.campo_atraso = ttk.Spinbox(nova, from_=0, to=600000, increment=100, width=7)
         self.campo_atraso.set("0")
         self.campo_atraso.grid(row=0, column=7, padx=2)
-        self.marcar_som = tk.BooleanVar(value=False)
-        ttk.Checkbutton(nova, text="Tocar som", variable=self.marcar_som).grid(row=0, column=8, padx=(10, 2))
         self.marcar_telegram = tk.BooleanVar(value=False)
-        ttk.Checkbutton(nova, text="Telegram", variable=self.marcar_telegram).grid(row=0, column=9, padx=(6, 2))
+        ttk.Checkbutton(nova, text="Telegram", variable=self.marcar_telegram).grid(row=0, column=9, padx=(10, 2))
         self._cor = ""                      # "" = cor padrão de destaque
         self.botao_cor = tk.Button(nova, text="Cor", width=5, relief="groove", command=self.escolher_cor)
         self.botao_cor.grid(row=0, column=10, padx=(10, 2))
@@ -122,7 +119,7 @@ class Janela:
         quadro.columnconfigure(0, weight=1)
         quadro.rowconfigure(0, weight=1)
         colunas = (("id", "ID", 40), ("etiqueta", "Etiqueta", 180),
-                   ("expressao", "Condição", 240), ("atraso", "Atraso", 55), ("som", "Som", 40),
+                   ("expressao", "Condição", 240), ("atraso", "Atraso", 55),
                    ("telegram", "Telegram", 65),
                    ("estado", "Estado", 170), ("eventos", "Eventos", 60), ("mudanca", "Última mudança", 105))
         self.arvore = ttk.Treeview(quadro, columns=[c[0] for c in colunas], show="headings", height=20)
@@ -216,12 +213,11 @@ class Janela:
             texto_atraso = self.campo_atraso.get().strip() or "0"
             if not texto_atraso.isdigit():
                 raise ValueError("o atraso deve ser um número inteiro de milissegundos, não %r" % texto_atraso)
-            opcoes = dict(som=self.marcar_som.get(), telegram=self.marcar_telegram.get(), atraso_ms=int(texto_atraso),
+            opcoes = dict(telegram=self.marcar_telegram.get(), atraso_ms=int(texto_atraso),
                           etiqueta=self.campo_etiqueta.get(), cor=self._cor)
             if self._editando is None:
                 condicao = condicoes.adicionar(self.campo_expressao.get(), alvo, **opcoes)
-                mensagem = "Condição %s%s criada%s." % (condicao.id, " (%s)" % condicao.etiqueta if condicao.etiqueta else "",
-                                                       ", com som" if condicao.som else "")
+                mensagem = "Condição %s%s criada." % (condicao.id, " (%s)" % condicao.etiqueta if condicao.etiqueta else "")
             else:
                 condicao = condicoes.editar(self._editando, self.campo_expressao.get(), alvo, **opcoes)
                 mensagem = "Condição %s alterada; a contagem de eventos recomeçou." % condicao.id
@@ -251,7 +247,6 @@ class Janela:
         self._cor = resumo["cor"]
         self._mostrar_cor()
         self.campo_atraso.set(str(resumo["atraso_ms"]))
-        self.marcar_som.set(resumo["som"])
         self.marcar_telegram.set(resumo["telegram"])
         self.quadro_nova.configure(text="Editando a condição %s" % resumo["id"])
         self.botao_salvar.configure(text="Salvar alteração")
@@ -292,7 +287,6 @@ class Janela:
         self.campo_etiqueta.delete(0, "end")
         self._alvo_editando = TODAS
         self.campo_expressao.delete(0, "end")
-        self.marcar_som.set(False)
         self.marcar_telegram.set(False)
         self.campo_atraso.set("0")
         self.quadro_nova.configure(text="Nova condição")
@@ -339,8 +333,6 @@ class Janela:
             except queue.Empty:
                 return
             self._incluir_aviso(texto_do_aviso(aviso), aviso[3], condicoes.cor_de(aviso[1]) if aviso[3] else None)
-            if aviso[3] and condicoes.som_de(aviso[1]):
-                tocar_som(self.raiz.bell)
 
     @staticmethod
     def _sincronizar(arvore, linhas):
@@ -360,10 +352,9 @@ class Janela:
             estado, atendida = texto_estado(resumo["estados"], resumo["aguardando"])
             mudanca = resumo["ultima_mudanca"]
             hora = time.strftime("%H:%M:%S", time.localtime(mudanca)) if mudanca else "—"
-            som = "sim" if resumo["som"] else "—"
             telegram = "sim" if resumo["telegram"] else "—"
             atraso = "%d ms" % resumo["atraso_ms"] if resumo["atraso_ms"] else "—"
-            linhas[resumo["id"]] = ((resumo["id"], resumo["etiqueta"] or "—", resumo["expressao"], atraso, som, telegram, estado,
+            linhas[resumo["id"]] = ((resumo["id"], resumo["etiqueta"] or "—", resumo["expressao"], atraso, telegram, estado,
                                      resumo["eventos"], hora),
                                     (self._tag_cor(resumo["cor"] or COR_PADRAO),) if atendida else ())
         self._sincronizar(self.arvore, linhas)

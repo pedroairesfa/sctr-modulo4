@@ -53,7 +53,7 @@ def limpar_etiqueta(etiqueta):
 
 
 class Condicao(threading.Thread):
-    def __init__(self, id_, texto, alvo, tabela, ao_mudar, intervalo_min_s=0.005, som=False, atraso_ms=0,
+    def __init__(self, id_, texto, alvo, tabela, ao_mudar, intervalo_min_s=0.005, atraso_ms=0,
                  relogio=time.monotonic, etiqueta="", cor="", telegram=False):
         super().__init__(name="T_COND_%s" % id_, daemon=True)
         self.id = id_
@@ -62,7 +62,6 @@ class Condicao(threading.Thread):
         self.etiqueta = limpar_etiqueta(etiqueta)    # nome dado pelo usuário, ex.: "Curto no MU 1"
         self.cor = limpar_cor(cor)                   # destaque na tela quando atendida ("" = padrão)
         self.telegram = bool(telegram)               # avisar pelo Telegram quando passa a ser atendida
-        self.som = bool(som)          # tocar um som quando a condição passa a ser atendida
         atraso_ms = int(atraso_ms or 0)
         if atraso_ms < 0 or atraso_ms > 600000:
             raise ValueError("o atraso deve estar entre 0 e 600000 ms, não %d" % atraso_ms)
@@ -169,7 +168,6 @@ class Condicao(threading.Thread):
                 "etiqueta": self.etiqueta,
                 "cor": self.cor,
                 "telegram": self.telegram,
-                "som": self.som,
                 "atraso_ms": self.atraso_ms,
                 "aguardando": sorted(mu for mu in self._verdadeira_desde if self._estados.get(mu) is not True),
                 "estados": dict(self._estados),
@@ -204,7 +202,7 @@ class GerenciadorCondicoes:
         self.relogio = time.monotonic       # trocado nos testes
         self.notificador = None             # NotificadorTelegram, quando configurado
 
-    def adicionar(self, texto, alvo=TODAS, salvar=True, id_=None, som=False, atraso_ms=0, etiqueta="", cor="",
+    def adicionar(self, texto, alvo=TODAS, salvar=True, id_=None, atraso_ms=0, etiqueta="", cor="",
                   telegram=False):
         """Cria a condição e devolve-a. O ID é o próximo inteiro livre.
 
@@ -221,7 +219,7 @@ class GerenciadorCondicoes:
                 id_ = str(self._proximo_id)
             elif id_ in self._condicoes:
                 raise ValueError("já existe uma condição com o ID %s" % id_)
-            condicao = Condicao(id_, texto, alvo, self.tabela, self._mudou, self.intervalo_min_s, som,
+            condicao = Condicao(id_, texto, alvo, self.tabela, self._mudou, self.intervalo_min_s,
                                 atraso_ms, self.relogio, etiqueta, cor, telegram)
             self._proximo_id = max(self._proximo_id, int(id_) + 1)
             for _, nome in condicao.expressao.campos:
@@ -247,7 +245,7 @@ class GerenciadorCondicoes:
             self.salvar()
         return True
 
-    def editar(self, id_, texto, alvo=TODAS, som=False, atraso_ms=0, salvar=True, etiqueta="", cor="",
+    def editar(self, id_, texto, alvo=TODAS, atraso_ms=0, salvar=True, etiqueta="", cor="",
                telegram=False):
         """Troca a condição `id_` por uma nova com os valores dados, mantendo ID e posição.
 
@@ -257,7 +255,7 @@ class GerenciadorCondicoes:
         """
         id_ = str(id_)
         alvo = (alvo or TODAS).strip() or TODAS
-        nova = Condicao(id_, texto, alvo, self.tabela, self._mudou, self.intervalo_min_s, som,
+        nova = Condicao(id_, texto, alvo, self.tabela, self._mudou, self.intervalo_min_s,
                         atraso_ms, self.relogio, etiqueta, cor, telegram)
         with self._trava:
             antiga = self._condicoes.get(id_)
@@ -306,12 +304,6 @@ class GerenciadorCondicoes:
             condicao = self._condicoes.get(id_)
         return (condicao and condicao.cor) or COR_PADRAO
 
-    def som_de(self, id_):
-        """True se a condição `id_` pede som (False se ela já foi removida)."""
-        with self._trava:
-            condicao = self._condicoes.get(id_)
-        return bool(condicao and condicao.som)
-
     def quantidade(self):
         with self._trava:
             return len(self._condicoes)
@@ -345,7 +337,7 @@ class GerenciadorCondicoes:
         with self._trava:
             dados = [{"id": c.id, "etiqueta": c.etiqueta, "cor": c.cor, "telegram": c.telegram,
                       "expressao": c.expressao.texto, "alvo": c.alvo,
-                      "som": c.som, "atraso_ms": c.atraso_ms}
+                      "atraso_ms": c.atraso_ms}
                      for c in self._condicoes.values()]
         temporario = self.arquivo + ".tmp"
         with open(temporario, "w", encoding="utf-8") as arquivo:
@@ -365,8 +357,7 @@ class GerenciadorCondicoes:
         for item in dados if isinstance(dados, list) else []:
             try:
                 self.adicionar(item["expressao"], item.get("alvo", TODAS), salvar=False,
-                               id_=item["id"], som=bool(item.get("som", False)),
-                               atraso_ms=item.get("atraso_ms", 0), etiqueta=item.get("etiqueta", ""),
+                               id_=item["id"], atraso_ms=item.get("atraso_ms", 0), etiqueta=item.get("etiqueta", ""),
                                cor=item.get("cor", ""), telegram=bool(item.get("telegram", False)))
             except (KeyError, TypeError, ValueError) as erro:
                 erros.append("condição ignorada (%s): %s" % (item, erro))
