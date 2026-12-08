@@ -4,8 +4,8 @@ Projeto da disciplina Sistemas Computacionais em Tempo Real (FEELT/UFU), parte d
 supervisório de subestação dividido em seis módulos.
 
 O usuário cadastra condições parecidas com uma query sobre os dados que
-circulam na rede; cada uma recebe um ID numérico automático. Quando uma condição passa a valer, a
-interface mostra `<ID> condição atendida!` (com um som, se marcado no cadastro), e
+circulam na rede. Quando uma condição passa a valer, a interface mostra `<etiqueta>: condição atendida!`
+(com som e aviso pelo Telegram, se marcados no cadastro), e
 um relatório é enviado ao Módulo 3 (IHM).
 
 ```
@@ -29,10 +29,10 @@ Módulo 6 (chaves)   ── EST_CHAVE ─────▶ ┘
 
 - Interface para criar, editar e remover condições, com ID automático e campos dos JSONs dos Módulos 1, 2 e 6.
 - Uma thread independente por condição.
-- Aviso "ID condição atendida!" na mudança de estado, com contagem de eventos no total e por MU.
+- Aviso "condição atendida!" na mudança de estado, com contagem de eventos no total e por MU.
 - Relatório JSON ao Módulo 3 a cada 0,5 s e a cada mudança de estado.
 
-O aviso por WhatsApp (optativo) não foi implementado.
+O aviso por WhatsApp (optativo) foi trocado por um aviso pelo Telegram, de configuração mais simples.
 
 ## Como rodar
 
@@ -51,7 +51,9 @@ Cada condição pode ter uma **etiqueta** (até 60 caracteres, ex.: "Curto no MU
 nos avisos e no relatório: o Módulo 3 recebe a etiqueta em `descricao` (ou a expressão, se não houver).
 O botão **Cor** escolhe a cor com que a linha da condição e o seu aviso ficam destacados quando ela é
 atendida (sem escolha, rosa claro); a cor também segue no relatório, no campo `cor`.
-O ID de cada condição é atribuído na criação (1, 2, 3...) e não é reaproveitado depois de uma remoção.
+Cada condição recebe um ID numérico na criação (1, 2, 3...), que não aparece na janela: ele identifica a
+condição no `condicoes.json` e no relatório ao Módulo 3 (`idCondicao`) e não é reaproveitado depois de
+uma remoção.
 "Editar selecionada" (ou dois cliques na linha) carrega a condição no formulário; ao salvar, ela mantém
 o ID e a posição, e a contagem de eventos recomeça. Uma alteração inválida é recusada e a antiga continua.
 Marcando "Tocar som" no cadastro, a condição toca o alerta do sistema quando passa a ser atendida.
@@ -86,6 +88,24 @@ aquele tempo; a desativação é imediata. Exemplos com as chaves do Módulo 6:
 | `CH-01.estado == "ABERTA" && !MU-01.trip` | — | abertura sem trip (manobra manual ou inesperada) |
 | `CH-01.estado == "ABERTA" && MU-01.Ia > 1 A` | — | corrente com a chave aberta |
 | `CH-01.estado == "FECHADA" && MU-01.Ia < 0,1 A` | — | chave fechada sem corrente |
+
+## Aviso pelo Telegram
+
+Marcando **Telegram** no cadastro, a condição manda uma mensagem por um bot do Telegram quando passa
+a ser atendida (no máximo uma por condição a cada 30 s, ajustável em `intervalo_telegram_s`).
+
+1. No Telegram, falar com **@BotFather**, mandar `/newbot` e guardar o token do bot.
+2. Mandar qualquer mensagem para o bot novo (ou adicioná-lo a um grupo e escrever lá).
+3. Descobrir o `chat_id`: `python -m modulo4.telegram --chat-id <token>`
+4. Criar o arquivo `telegram.json` ao lado do `config.json`. Ele fica fora do git:
+   ```json
+   {"token": "123456:ABC...", "chat_id": "987654321"}
+   ```
+   Também valem as variáveis de ambiente `TELEGRAM_BOT_TOKEN` e `TELEGRAM_CHAT_ID`.
+5. Testar: `python -m modulo4 --testar-telegram`
+
+A barra de estado da janela mostra se o Telegram está desligado, quantas mensagens foram enviadas e o
+último erro de envio.
 
 ## Rede
 
@@ -147,4 +167,5 @@ evento de corrente e `corrente 60` passa do pickup de 50 A da função 50 do Mó
 | `modulo4/relatorio.py` | thread que envia o `RELATORIO_M4` |
 | `modulo4/interface.py` | interface gráfica (tkinter) |
 | `modulo4/som.py` | alerta sonoro das condições marcadas com som |
+| `modulo4/telegram.py` | aviso pelo Telegram, em uma thread própria |
 | `ferramentas/` | emissor de trip e receptor de relatório para testes |
