@@ -31,6 +31,19 @@ def texto_do_aviso(aviso):
     return "%s  %s%s deixou de ser atendida%s" % (relogio, id_, nome, onde)
 
 
+COR_PADRAO = "#f6c7c7"   # rosa claro: destaque de condição atendida quando nenhuma cor é escolhida
+
+
+def limpar_cor(cor):
+    """Cor do destaque: "" (usa a padrão) ou "#rrggbb"."""
+    cor = str(cor or "").strip().lower()
+    if not cor:
+        return ""
+    if len(cor) == 7 and cor[0] == "#" and all(c in "0123456789abcdef" for c in cor[1:]):
+        return cor
+    raise ValueError("a cor deve estar no formato #rrggbb (ex.: #ff0000), não %r" % cor)
+
+
 def limpar_etiqueta(etiqueta):
     """Etiqueta é opcional: texto curto, numa linha só."""
     etiqueta = " ".join(str(etiqueta or "").split())
@@ -41,12 +54,13 @@ def limpar_etiqueta(etiqueta):
 
 class Condicao(threading.Thread):
     def __init__(self, id_, texto, alvo, tabela, ao_mudar, intervalo_min_s=0.005, som=False, atraso_ms=0,
-                 relogio=time.monotonic, etiqueta=""):
+                 relogio=time.monotonic, etiqueta="", cor=""):
         super().__init__(name="T_COND_%s" % id_, daemon=True)
         self.id = id_
         self.expressao = analisar(texto)
         self.alvo = alvo
         self.etiqueta = limpar_etiqueta(etiqueta)    # nome dado pelo usuário, ex.: "Curto no MU 1"
+        self.cor = limpar_cor(cor)                   # destaque na tela quando atendida ("" = padrão)
         self.som = bool(som)          # tocar um som quando a condição passa a ser atendida
         atraso_ms = int(atraso_ms or 0)
         if atraso_ms < 0 or atraso_ms > 600000:
@@ -152,6 +166,7 @@ class Condicao(threading.Thread):
                 "expressao": self.expressao.texto,
                 "alvo": self.alvo,
                 "etiqueta": self.etiqueta,
+                "cor": self.cor,
                 "som": self.som,
                 "atraso_ms": self.atraso_ms,
                 "aguardando": sorted(mu for mu in self._verdadeira_desde if self._estados.get(mu) is not True),
@@ -187,7 +202,7 @@ class GerenciadorCondicoes:
         self._proximo_id = 1                # IDs são automáticos e nunca reaproveitados na mesma execução
         self.relogio = time.monotonic       # trocado nos testes
 
-    def adicionar(self, texto, alvo=TODAS, salvar=True, id_=None, som=False, atraso_ms=0, etiqueta=""):
+    def adicionar(self, texto, alvo=TODAS, salvar=True, id_=None, som=False, atraso_ms=0, etiqueta="", cor=""):
         """Cria a condição e devolve-a. O ID é o próximo inteiro livre.
 
         id_ só é passado ao recarregar condições salvas, para que mantenham o ID.
@@ -204,7 +219,7 @@ class GerenciadorCondicoes:
             elif id_ in self._condicoes:
                 raise ValueError("já existe uma condição com o ID %s" % id_)
             condicao = Condicao(id_, texto, alvo, self.tabela, self._mudou, self.intervalo_min_s, som,
-                                atraso_ms, self.relogio, etiqueta)
+                                atraso_ms, self.relogio, etiqueta, cor)
             self._proximo_id = max(self._proximo_id, int(id_) + 1)
             for _, nome in condicao.expressao.campos:
                 base, _, sufixo = nome.rpartition("_")
@@ -215,7 +230,8 @@ class GerenciadorCondicoes:
         self.mudou.set()
         if self.registro is not None:
             self.registro.evento("condicao_criada", id=id_, expressao=condicao.expressao.texto, alvo=alvo,
-                                 som=condicao.som, atraso_ms=condicao.atraso_ms, etiqueta=condicao.etiqueta)
+                                 som=condicao.som, atraso_ms=condicao.atraso_ms, etiqueta=condicao.etiqueta,
+                                 cor=condicao.cor)
         if salvar:
             self.salvar()
         return condicao
@@ -234,7 +250,7 @@ class GerenciadorCondicoes:
             self.salvar()
         return True
 
-    def editar(self, id_, texto, alvo=TODAS, som=False, atraso_ms=0, salvar=True, etiqueta=""):
+    def editar(self, id_, texto, alvo=TODAS, som=False, atraso_ms=0, salvar=True, etiqueta="", cor=""):
         """Troca a condição `id_` por uma nova com os valores dados, mantendo ID e posição.
 
         A nova condição é montada antes da troca: se a expressão ou o atraso forem
@@ -244,7 +260,7 @@ class GerenciadorCondicoes:
         id_ = str(id_)
         alvo = (alvo or TODAS).strip() or TODAS
         nova = Condicao(id_, texto, alvo, self.tabela, self._mudou, self.intervalo_min_s, som,
-                        atraso_ms, self.relogio, etiqueta)
+                        atraso_ms, self.relogio, etiqueta, cor)
         with self._trava:
             antiga = self._condicoes.get(id_)
             if antiga is None:
@@ -261,7 +277,7 @@ class GerenciadorCondicoes:
         if self.registro is not None:
             self.registro.evento("condicao_editada", id=id_, expressao_antiga=antiga.expressao.texto,
                                  expressao=nova.expressao.texto, alvo=alvo, som=nova.som,
-                                 atraso_ms=nova.atraso_ms, etiqueta=nova.etiqueta)
+                                 atraso_ms=nova.atraso_ms, etiqueta=nova.etiqueta, cor=nova.cor)
         if salvar:
             self.salvar()
         return nova
@@ -289,6 +305,12 @@ class GerenciadorCondicoes:
 
     # ---- consultas -----------------------------------------------------------
 
+    def cor_de(self, id_):
+        """Cor de destaque da condição `id_` (a padrão se não tiver ou se já foi removida)."""
+        with self._trava:
+            condicao = self._condicoes.get(id_)
+        return (condicao and condicao.cor) or COR_PADRAO
+
     def som_de(self, id_):
         """True se a condição `id_` pede som (False se ela já foi removida)."""
         with self._trava:
@@ -310,14 +332,14 @@ class GerenciadorCondicoes:
             return self._eventos_total, dict(self._eventos_por_mu)
 
     def atendidas_no_periodo(self):
-        """Lista de (id, expressão, MUs, etiqueta) para o relatório; zera o período."""
+        """Lista de (id, expressão, MUs, etiqueta, cor) para o relatório; zera o período."""
         with self._trava:
             condicoes = list(self._condicoes.values())
         saida = []
         for condicao in condicoes:
             mus = condicao.atendidas_no_periodo()
             if mus:
-                saida.append((condicao.id, condicao.expressao.texto, mus, condicao.etiqueta))
+                saida.append((condicao.id, condicao.expressao.texto, mus, condicao.etiqueta, condicao.cor))
         return saida
 
     # ---- persistência --------------------------------------------------------
@@ -326,7 +348,7 @@ class GerenciadorCondicoes:
         if not self.arquivo:
             return
         with self._trava:
-            dados = [{"id": c.id, "etiqueta": c.etiqueta, "expressao": c.expressao.texto, "alvo": c.alvo,
+            dados = [{"id": c.id, "etiqueta": c.etiqueta, "cor": c.cor, "expressao": c.expressao.texto, "alvo": c.alvo,
                       "som": c.som, "atraso_ms": c.atraso_ms}
                      for c in self._condicoes.values()]
         temporario = self.arquivo + ".tmp"
@@ -348,7 +370,8 @@ class GerenciadorCondicoes:
             try:
                 self.adicionar(item["expressao"], item.get("alvo", TODAS), salvar=False,
                                id_=item["id"], som=bool(item.get("som", False)),
-                               atraso_ms=item.get("atraso_ms", 0), etiqueta=item.get("etiqueta", ""))
+                               atraso_ms=item.get("atraso_ms", 0), etiqueta=item.get("etiqueta", ""),
+                               cor=item.get("cor", ""))
             except (KeyError, TypeError, ValueError) as erro:
                 erros.append("condição ignorada (%s): %s" % (item, erro))
         return erros

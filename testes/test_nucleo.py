@@ -10,7 +10,7 @@ import tempfile
 import time
 import unittest
 
-from modulo4.condicoes import SEM_MU, GerenciadorCondicoes, texto_do_aviso
+from modulo4.condicoes import COR_PADRAO, SEM_MU, GerenciadorCondicoes, texto_do_aviso
 from modulo4.estado import TabelaValores
 from modulo4.recepcao import ThreadRecepcao, normalizar
 from modulo4.relatorio import ThreadRelatorio
@@ -410,6 +410,29 @@ class TestCondicoes(unittest.TestCase):
             self.assertEqual([(r["id"], r["etiqueta"]) for r in outro.resumo()],
                              [("1", "Curto no MU 1"), ("2", "Sobrecarga fase B")])
 
+    def test_cor_validada_salva_editada_e_no_relatorio(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            arquivo = os.path.join(pasta, "condicoes.json")
+            gerenciador = GerenciadorCondicoes(self.tabela, arquivo)
+            self.addCleanup(gerenciador.parar)
+            vermelha = gerenciador.adicionar("Ia > 50 A", cor=" #FF0000 ")
+            padrao = gerenciador.adicionar("Ib > 50 A")
+            self.assertEqual((vermelha.cor, padrao.cor), ("#ff0000", ""))
+            self.assertEqual((gerenciador.cor_de(vermelha.id), gerenciador.cor_de(padrao.id), gerenciador.cor_de("99")),
+                             ("#ff0000", COR_PADRAO, COR_PADRAO))
+            for invalida in ("vermelho", "#ff00", "#gg0000", "ff0000"):
+                with self.assertRaises(ValueError):
+                    gerenciador.adicionar("Ic > 1", cor=invalida)
+            self.enviar(periodica("MU-01", 80, 1, 1))
+            vermelha.avaliar_agora()
+            relatorio = ThreadRelatorio(gerenciador, ["127.0.0.1:9"]).montar()
+            self.assertEqual(relatorio["condicoesAtendidas"][0]["cor"], "#ff0000")
+            gerenciador.editar(padrao.id, "Ib > 50 A", cor="#00aa00")
+            outro = GerenciadorCondicoes(self.tabela, arquivo)
+            self.addCleanup(outro.parar)
+            outro.carregar()
+            self.assertEqual([(r["id"], r["cor"]) for r in outro.resumo()], [("1", "#ff0000"), ("2", "#00aa00")])
+
     def test_som_marcado_por_condicao(self):
         com = self.gerenciador.adicionar("Ia > 1", som=True)
         sem = self.gerenciador.adicionar("Ib > 1")
@@ -456,7 +479,7 @@ class TestCondicoes(unittest.TestCase):
         self.assertEqual(primeiro["qtdCondicoes"], 2)
         self.assertEqual(primeiro["condicoesAtendidas"],
                          [{"idCondicao": 7, "descricao": "Ia > 15", "mus": ["MU-01"],
-                           "expressao": "Ia > 15", "etiqueta": ""}])
+                           "expressao": "Ia > 15", "etiqueta": "", "cor": None}])
         self.assertEqual(segundo["condicoesAtendidas"], [])
         self.assertEqual((primeiro["sequencia"], segundo["sequencia"]), (1, 2))
         self.assertEqual(primeiro["eventosPorMU"], {"MU-01": 1})
@@ -501,7 +524,7 @@ class TestPontaAPonta(unittest.TestCase):
         self.assertTrue(relatorios, "nenhum relatório chegou")
         self.assertEqual(relatorios[-1]["condicoesAtendidas"],
                          [{"idCondicao": 1, "descricao": "Ia > 15 A && trip", "mus": ["MU-01"],
-                           "expressao": "Ia > 15 A && trip", "etiqueta": ""}])
+                           "expressao": "Ia > 15 A && trip", "etiqueta": "", "cor": None}])
         aviso = gerenciador.avisos.get(timeout=1.0)
         self.assertEqual(aviso[1:4], ("1", "MU-01", True))
 

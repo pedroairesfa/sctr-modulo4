@@ -7,9 +7,9 @@ import os
 import queue
 import time
 import tkinter as tk
-from tkinter import ttk
+from tkinter import colorchooser, ttk
 
-from .condicoes import SEM_MU, TODAS, texto_do_aviso
+from .condicoes import COR_PADRAO, SEM_MU, TODAS, texto_do_aviso
 from .expressao import ErroExpressao
 from .sistema import cabecalho, resumo_rede
 from .som import tocar as tocar_som
@@ -38,6 +38,12 @@ def texto_estado(estados, aguardando=()):
     if any(valor is False for valor in estados.values()):
         return "não atendida", False
     return "sem dados", False
+
+
+def cor_do_texto(fundo):
+    """Preto ou branco, o que for legível sobre a cor de fundo "#rrggbb"."""
+    r, g, b = (int(fundo[i:i + 2], 16) for i in (1, 3, 5))
+    return "#000000" if 0.299 * r + 0.587 * g + 0.114 * b > 140 else "#ffffff"
 
 
 def numero(valor):
@@ -91,17 +97,21 @@ class Janela:
         self.campo_atraso.grid(row=0, column=7, padx=2)
         self.marcar_som = tk.BooleanVar(value=False)
         ttk.Checkbutton(nova, text="Tocar som", variable=self.marcar_som).grid(row=0, column=8, padx=(10, 2))
+        self._cor = ""                      # "" = cor padrão de destaque
+        self.botao_cor = tk.Button(nova, text="Cor", width=5, relief="groove", command=self.escolher_cor)
+        self.botao_cor.grid(row=0, column=9, padx=(10, 2))
+        self._mostrar_cor()
         self._editando = None               # ID da condição em edição, ou None ao criar
         self.quadro_nova = nova
         self.botao_salvar = ttk.Button(nova, text="Adicionar", command=self.adicionar)
-        self.botao_salvar.grid(row=0, column=9, padx=(8, 2))
+        self.botao_salvar.grid(row=0, column=10, padx=(8, 2))
         self.botao_cancelar = ttk.Button(nova, text="Cancelar", command=self.cancelar_edicao)
-        self.botao_cancelar.grid(row=0, column=10, padx=(2, 8))
+        self.botao_cancelar.grid(row=0, column=11, padx=(2, 8))
         self.botao_cancelar.grid_remove()   # só aparece durante a edição
         ttk.Label(nova, text=AJUDA, foreground="#555555", justify="left").grid(
-            row=1, column=0, columnspan=11, sticky="w", padx=8)
+            row=1, column=0, columnspan=12, sticky="w", padx=8)
         self.rotulo_erro = ttk.Label(nova, text="", foreground="#b00020")
-        self.rotulo_erro.grid(row=2, column=0, columnspan=11, sticky="w", padx=8, pady=(0, 4))
+        self.rotulo_erro.grid(row=2, column=0, columnspan=12, sticky="w", padx=8, pady=(0, 4))
 
         quadro = ttk.LabelFrame(raiz, text="Condições (uma thread cada)")
         quadro.grid(row=1, column=0, sticky="nsew", padx=8, pady=4)
@@ -114,7 +124,7 @@ class Janela:
         for nome, titulo, largura in colunas:
             self.arvore.heading(nome, text=titulo)
             self.arvore.column(nome, width=largura, anchor="w", stretch=(nome in ("expressao", "etiqueta")))
-        self.arvore.tag_configure("atendida", background="#f6c7c7")
+        self._tags_de_cor = set()          # uma tag por cor de destaque já usada na tabela
         self.arvore.grid(row=0, column=0, sticky="nsew", padx=(6, 0), pady=6)
         barra = ttk.Scrollbar(quadro, orient="vertical", command=self.arvore.yview)
         barra.grid(row=0, column=1, sticky="ns", pady=6)
@@ -204,7 +214,7 @@ class Janela:
             if not texto_atraso.isdigit():
                 raise ValueError("o atraso deve ser um número inteiro de milissegundos, não %r" % texto_atraso)
             opcoes = dict(som=self.marcar_som.get(), atraso_ms=int(texto_atraso),
-                          etiqueta=self.campo_etiqueta.get())
+                          etiqueta=self.campo_etiqueta.get(), cor=self._cor)
             if self._editando is None:
                 condicao = condicoes.adicionar(self.campo_expressao.get(), alvo, **opcoes)
                 mensagem = "Condição %s%s criada%s." % (condicao.id, " (%s)" % condicao.etiqueta if condicao.etiqueta else "",
@@ -235,6 +245,8 @@ class Janela:
         self.campo_expressao.insert(0, resumo["expressao"])
         self.campo_etiqueta.delete(0, "end")
         self.campo_etiqueta.insert(0, resumo["etiqueta"])
+        self._cor = resumo["cor"]
+        self._mostrar_cor()
         self.campo_atraso.set(str(resumo["atraso_ms"]))
         self.marcar_som.set(resumo["som"])
         self.quadro_nova.configure(text="Editando a condição %s" % resumo["id"])
@@ -247,8 +259,32 @@ class Janela:
         self._limpar_formulario()
         self.rotulo_erro.configure(text="")
 
+    def escolher_cor(self):
+        """Abre o seletor de cores do sistema; Cancelar no seletor volta à cor padrão."""
+        _, escolhida = colorchooser.askcolor(color=self._cor or COR_PADRAO, parent=self.raiz,
+                                             title="Cor da condição quando atendida")
+        self._cor = escolhida.lower() if escolhida else ""
+        self._mostrar_cor()
+
+    def _mostrar_cor(self):
+        fundo = self._cor or COR_PADRAO
+        self.botao_cor.configure(background=fundo, activebackground=fundo, foreground=cor_do_texto(fundo),
+                                 activeforeground=cor_do_texto(fundo), text="Cor" if self._cor else "Cor*")
+
+    def _tag_cor(self, cor):
+        """Tag da tabela para a cor de destaque `cor`, criada na primeira vez."""
+        tag = "cor" + cor[1:]
+        if tag not in self._tags_de_cor:
+            self.arvore.tag_configure(tag, background=cor, foreground=cor_do_texto(cor))
+            self._tags_de_cor.add(tag)
+        return tag
+
     def _limpar_formulario(self):
+        if self._editando is not None:      # tira a seleção, para a cor da linha voltar a aparecer
+            self.arvore.selection_remove(*self.arvore.selection())
         self._editando = None
+        self._cor = ""
+        self._mostrar_cor()
         self.campo_etiqueta.delete(0, "end")
         self.campo_alvo.set(ROTULO_TODAS)
         self.campo_expressao.delete(0, "end")
@@ -276,9 +312,11 @@ class Janela:
         self.atualizar_barra()
         self.raiz.after(PERIODO_TELA_MS, self.tique)
 
-    def _incluir_aviso(self, texto, destaque):
+    def _incluir_aviso(self, texto, destaque, cor=None):
         self.lista.insert(0, texto)
-        if destaque:
+        if destaque and cor:
+            self.lista.itemconfigure(0, background=cor, foreground=cor_do_texto(cor))
+        elif destaque:
             self.lista.itemconfigure(0, foreground="#b00020")
         if self.lista.size() > MAX_AVISOS:
             self.lista.delete(MAX_AVISOS, "end")
@@ -290,7 +328,7 @@ class Janela:
                 aviso = condicoes.avisos.get_nowait()
             except queue.Empty:
                 return
-            self._incluir_aviso(texto_do_aviso(aviso), aviso[3])
+            self._incluir_aviso(texto_do_aviso(aviso), aviso[3], condicoes.cor_de(aviso[1]) if aviso[3] else None)
             if aviso[3] and condicoes.som_de(aviso[1]):
                 tocar_som(self.raiz.bell)
             self._capturar_logo("aviso %s %s %s" % (aviso[1], aviso[2], "ativa" if aviso[3] else "inativa"))
@@ -367,7 +405,7 @@ class Janela:
             atraso = "%d ms" % resumo["atraso_ms"] if resumo["atraso_ms"] else "—"
             linhas[resumo["id"]] = ((resumo["id"], resumo["etiqueta"] or "—", alvo, resumo["expressao"], atraso, som, estado,
                                      resumo["eventos"], hora),
-                                    ("atendida",) if atendida else ())
+                                    (self._tag_cor(resumo["cor"] or COR_PADRAO),) if atendida else ())
         self._sincronizar(self.arvore, linhas)
 
     def atualizar_mus(self):
