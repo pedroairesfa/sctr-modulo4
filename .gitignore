@@ -2,4 +2,3 @@ __pycache__/
 *.pyc
 condicoes.json
 condicoes.json.tmp
-registros/

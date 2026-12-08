@@ -43,7 +43,6 @@ class ThreadRelatorio(threading.Thread):
         self._ultimo_envio = 0.0
         self.sequencia = 0
         self.erro_rede = None
-        self.registro = None        # Registro opcional (ensaio)
 
     def parar(self):
         self._parar.set()
@@ -114,9 +113,6 @@ class ThreadRelatorio(threading.Thread):
                 if not entregues:
                     raise OSError("broadcast falhou em todas as interfaces (%s)" % "; ".join(falhas))
             self.erro_rede = None
-            if self.registro is not None:
-                for destino in self.destinos:
-                    self.registro.enviado("%s:%d" % destino, dados)
         except OSError as erro:
             # Rede fora: registra e tenta de novo no próximo período.
             self.erro_rede = erro.strerror or str(erro)

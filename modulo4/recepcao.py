@@ -128,7 +128,6 @@ class ThreadRecepcao(threading.Thread):
         self.origens = {}           # IP de origem -> {"pacotes", "invalidos", "tipos", "visto"}
         self.ultimo_invalido = None # (IP de origem, início do datagrama recusado)
         self.pronta = threading.Event()     # a primeira tentativa de abrir já foi feita
-        self.registro = None        # Registro opcional (ensaio): grava cada datagrama
 
     def parar(self):
         self._parar.set()
@@ -199,8 +198,6 @@ class ThreadRecepcao(threading.Thread):
                 self.erro_rede = "porta %d: %s" % (self.portas[posicao], erro.strerror or erro)
                 self._fechar(posicao)
                 return
-            if self.registro is not None:
-                self.registro.recebido(origem[0], self.portas[posicao], dados)
             self.tratar(dados, origem[0])
 
     def tratar(self, dados, ip_origem="-"):

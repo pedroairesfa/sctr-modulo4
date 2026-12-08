@@ -33,8 +33,6 @@ cd sctr-modulo4
 python -m modulo4                                  # interface gráfica
 python -m modulo4 --destino IP_DO_MODULO_3:8080    # relatório direto para o Módulo 3
 python -m modulo4 --diagnostico                    # só terminal, com o resumo da rede a cada 2 s
-python -m modulo4 --registrar                      # grava pacotes, relatórios, avisos e capturas da janela
-python ferramentas/resumo_ensaio.py registros/ensaio_<data>.jsonl   # resumo do ensaio em Markdown
 python -m unittest                                 # testes
 ```
 
@@ -137,10 +135,5 @@ evento de corrente e `corrente 60` passa do pickup de 50 A da função 50 do Mó
 | `modulo4/condicoes.py` | uma thread por condição e detecção de mudança de estado |
 | `modulo4/relatorio.py` | thread que envia o `RELATORIO_M4` |
 | `modulo4/interface.py` | interface gráfica (tkinter) |
+| `modulo4/som.py` | alerta sonoro das condições marcadas com som |
 | `ferramentas/` | emissor de trip e receptor de relatório para testes |
-
-## Desempenho
-
-Medido em um notebook com Windows 11, tudo no mesmo PC: com o simulador do Módulo 1 em evento
-(1280 pacotes/s) e 10 condições, nenhum pacote foi perdido e o uso ficou em 28 % de um núcleo.
-Em repouso, o aviso sai até 1 ms após a chegada do pacote.

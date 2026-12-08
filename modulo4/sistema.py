@@ -56,23 +56,10 @@ class Sistema:
         self.relatorio = ThreadRelatorio(
             self.condicoes, config["destinos_relatorio"], config["periodo_relatorio_s"])
 
-        self.registro = None
-
-    def gravar_em(self, caminho):
-        """Liga o registro do ensaio (pacotes, relatórios e avisos) em `caminho`."""
-        from .registro import Registro
-        self.registro = Registro(caminho)
-        self.recepcao.registro = self.registro
-        self.relatorio.registro = self.registro
-        self.condicoes.registro = self.registro
-        self.registro.evento("inicio", config=self.config, enderecos=enderecos_locais())
 
     def iniciar(self):
         self.recepcao.start()
         self.avisos_partida.extend(self.condicoes.carregar())
-        if self.registro is not None:
-            self.registro.evento("condicoes", lista=[{"id": c["id"], "etiqueta": c["etiqueta"], "expressao": c["expressao"],
-                                                      "alvo": c["alvo"]} for c in self.condicoes.resumo()])
         self.relatorio.start()
 
     def parar(self):
@@ -81,11 +68,6 @@ class Sistema:
         self.recepcao.parar()
         self.relatorio.join(timeout=2.0)
         self.recepcao.join(timeout=2.0)
-        if self.registro is not None:
-            self.registro.evento("fim", recebidos=self.recepcao.recebidos, invalidos=self.recepcao.invalidos,
-                                 relatorios=self.relatorio.sequencia, eventos=self.condicoes.contadores()[0],
-                                 perdas_por_mu={mu: c["perdidos"] for mu, c in self.recepcao.por_mu.items()})
-            self.registro.fechar()
 
 
 def resumo_rede(sistema):

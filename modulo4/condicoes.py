@@ -198,7 +198,6 @@ class GerenciadorCondicoes:
         self._eventos_por_mu = {}
         self.avisos = queue.Queue()         # (hora, id, mu, ativa, expressão) para a interface
         self.mudou = threading.Event()      # acorda a thread de relatório
-        self.registro = None                # Registro opcional (ensaio)
         self._proximo_id = 1                # IDs são automáticos e nunca reaproveitados na mesma execução
         self.relogio = time.monotonic       # trocado nos testes
 
@@ -228,10 +227,6 @@ class GerenciadorCondicoes:
             self._condicoes[id_] = condicao
         condicao.start()
         self.mudou.set()
-        if self.registro is not None:
-            self.registro.evento("condicao_criada", id=id_, expressao=condicao.expressao.texto, alvo=alvo,
-                                 som=condicao.som, atraso_ms=condicao.atraso_ms, etiqueta=condicao.etiqueta,
-                                 cor=condicao.cor)
         if salvar:
             self.salvar()
         return condicao
@@ -244,8 +239,6 @@ class GerenciadorCondicoes:
         condicao.parar()
         condicao.join(timeout=2.0)
         self.mudou.set()
-        if self.registro is not None:
-            self.registro.evento("condicao_removida", id=id_)
         if salvar:
             self.salvar()
         return True
@@ -274,10 +267,6 @@ class GerenciadorCondicoes:
         antiga.join(timeout=2.0)
         nova.start()
         self.mudou.set()
-        if self.registro is not None:
-            self.registro.evento("condicao_editada", id=id_, expressao_antiga=antiga.expressao.texto,
-                                 expressao=nova.expressao.texto, alvo=alvo, som=nova.som,
-                                 atraso_ms=nova.atraso_ms, etiqueta=nova.etiqueta, cor=nova.cor)
         if salvar:
             self.salvar()
         return nova
@@ -299,8 +288,6 @@ class GerenciadorCondicoes:
                 self._eventos_total += 1
                 self._eventos_por_mu[mu] = self._eventos_por_mu.get(mu, 0) + 1
         self.avisos.put((time.time(), condicao.id, mu, ativa, condicao.expressao.texto, condicao.etiqueta))
-        if self.registro is not None:
-            self.registro.aviso(condicao.id, mu, ativa, condicao.expressao.texto, condicao.etiqueta)
         self.mudou.set()
 
     # ---- consultas -----------------------------------------------------------
