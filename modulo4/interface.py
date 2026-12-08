@@ -58,11 +58,17 @@ class Janela:
         self._instante_antes = time.monotonic()
         self._taxa = 0.0
         raiz.title("Módulo 4 – Filtragem de parâmetros e eventos em tempo real")
-        raiz.geometry("1000x640")
-        raiz.minsize(820, 520)
+        raiz.geometry("1280x780")
+        raiz.minsize(900, 600)
+        try:
+            raiz.state("zoomed")            # Windows: abre maximizada, com mais espaço para as condições
+        except tk.TclError:
+            pass
         self._montar()
         for aviso in sistema.avisos_partida:
             self._incluir_aviso("aviso: " + aviso, False)
+        # Depois de a janela aparecer, a divisória fica em 2/3: a maior parte é das condições.
+        raiz.after(300, self._posicionar_divisoria)
         self.tique()
 
     # ---- montagem ------------------------------------------------------------
@@ -70,8 +76,10 @@ class Janela:
     def _montar(self):
         raiz = self.raiz
         raiz.columnconfigure(0, weight=1)
-        raiz.rowconfigure(1, weight=3)
-        raiz.rowconfigure(2, weight=2)
+        raiz.rowconfigure(1, weight=1)
+        # Condições em cima e avisos/abas embaixo, com divisória que o usuário pode arrastar.
+        self.paineis = ttk.PanedWindow(raiz, orient="vertical")
+        self.paineis.grid(row=1, column=0, sticky="nsew", padx=8, pady=4)
 
         nova = ttk.LabelFrame(raiz, text="Nova condição")
         nova.grid(row=0, column=0, sticky="ew", padx=8, pady=(8, 4))
@@ -110,14 +118,14 @@ class Janela:
         self.rotulo_erro = ttk.Label(nova, text="", foreground="#b00020")
         self.rotulo_erro.grid(row=2, column=0, columnspan=12, sticky="w", padx=8, pady=(0, 4))
 
-        quadro = ttk.LabelFrame(raiz, text="Condições (uma thread cada)")
-        quadro.grid(row=1, column=0, sticky="nsew", padx=8, pady=4)
+        quadro = ttk.LabelFrame(self.paineis, text="Condições (uma thread cada)")
+        self.paineis.add(quadro, weight=3)
         quadro.columnconfigure(0, weight=1)
         quadro.rowconfigure(0, weight=1)
         colunas = (("id", "ID", 35), ("etiqueta", "Etiqueta", 140), ("alvo", "MU alvo", 80),
                    ("expressao", "Condição", 240), ("atraso", "Atraso", 55), ("som", "Som", 40),
                    ("estado", "Estado", 170), ("eventos", "Eventos", 60), ("mudanca", "Última mudança", 105))
-        self.arvore = ttk.Treeview(quadro, columns=[c[0] for c in colunas], show="headings", height=8)
+        self.arvore = ttk.Treeview(quadro, columns=[c[0] for c in colunas], show="headings", height=20)
         for nome, titulo, largura in colunas:
             self.arvore.heading(nome, text=titulo)
             self.arvore.column(nome, width=largura, anchor="w", stretch=(nome in ("expressao", "etiqueta")))
@@ -132,8 +140,8 @@ class Janela:
         ttk.Button(botoes, text="Remover selecionada", command=self.remover).pack(side="left")
         self.arvore.bind("<Double-1>", lambda _evento: self.editar())
 
-        baixo = ttk.Frame(raiz)
-        baixo.grid(row=2, column=0, sticky="nsew", padx=8, pady=4)
+        baixo = ttk.Frame(self.paineis)
+        self.paineis.add(baixo, weight=1)
         baixo.columnconfigure(0, weight=3)
         baixo.columnconfigure(1, weight=2)
         baixo.rowconfigure(0, weight=1)
@@ -142,7 +150,7 @@ class Janela:
         avisos.grid(row=0, column=0, sticky="nsew", padx=(0, 4))
         avisos.columnconfigure(0, weight=1)
         avisos.rowconfigure(0, weight=1)
-        self.lista = tk.Listbox(avisos, activestyle="none")
+        self.lista = tk.Listbox(avisos, activestyle="none", height=5)
         self.lista.grid(row=0, column=0, sticky="nsew", padx=(6, 0), pady=6)
         barra = ttk.Scrollbar(avisos, orient="vertical", command=self.lista.yview)
         barra.grid(row=0, column=1, sticky="ns", pady=6)
@@ -196,7 +204,7 @@ class Janela:
         self.rotulo_invalido.grid(row=2, column=0, sticky="w", padx=6, pady=(0, 6))
 
         self.barra_estado = ttk.Label(raiz, text="", anchor="w", relief="sunken")
-        self.barra_estado.grid(row=3, column=0, sticky="ew")
+        self.barra_estado.grid(row=2, column=0, sticky="ew")
 
     # ---- ações do usuário ----------------------------------------------------
 
@@ -299,6 +307,11 @@ class Janela:
         self.atualizar_condicoes()
 
     # ---- atualização periódica -----------------------------------------------
+
+    def _posicionar_divisoria(self):
+        altura = self.paineis.winfo_height()
+        if altura > 200:
+            self.paineis.sashpos(0, int(altura * 0.68))
 
     def tique(self):
         self.esvaziar_avisos()
