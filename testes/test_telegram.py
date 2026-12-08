@@ -151,5 +151,41 @@ class TestCondicaoComTelegram(unittest.TestCase):
             self.assertEqual([r["telegram"] for r in outro.resumo()], [True, True])
 
 
+class TestConexao(unittest.TestCase):
+    def test_tenta_o_ipv4_antes_do_ipv6(self):
+        # Na rede dos ensaios o IPv6 do Telegram travava no TLS; o envio deve ir pelo IPv4.
+        import socket
+        from unittest import mock
+        tentativas = []
+
+        def getaddrinfo(host, porta, familia=0, tipo=0, *resto):
+            self.assertEqual(familia, socket.AF_INET)
+            return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("149.154.166.110", porta))]
+
+        def create_connection(endereco, *resto):
+            tentativas.append(endereco)
+            return "socket"
+
+        with mock.patch("socket.getaddrinfo", getaddrinfo),                 mock.patch("socket.create_connection", create_connection):
+            self.assertEqual(telegram._conectar_ipv4_primeiro(("api.telegram.org", 443), 5), "socket")
+        self.assertEqual(tentativas, [("149.154.166.110", 443)])
+
+    def test_sem_ipv4_usa_o_endereco_normal(self):
+        import socket
+        from unittest import mock
+        tentativas = []
+
+        def sem_ipv4(*args):
+            raise socket.gaierror("sem IPv4")
+
+        def create_connection(endereco, *resto):
+            tentativas.append(endereco)
+            return "socket"
+
+        with mock.patch("socket.getaddrinfo", sem_ipv4),                 mock.patch("socket.create_connection", create_connection):
+            telegram._conectar_ipv4_primeiro(("api.telegram.org", 443), 5)
+        self.assertEqual(tentativas, [("api.telegram.org", 443)])
+
+
 if __name__ == "__main__":
     unittest.main()

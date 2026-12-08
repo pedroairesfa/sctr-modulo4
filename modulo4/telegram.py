@@ -14,9 +14,11 @@ biblioteca padrão. Configuração, uma vez:
 O envio roda numa thread própria: uma chamada lenta à internet nunca atrasa a
 avaliação das condições.
 """
+import http.client
 import json
 import os
 import queue
+import socket
 import sys
 import threading
 import time
@@ -26,6 +28,40 @@ import urllib.request
 
 API = "https://api.telegram.org/bot%s/%s"
 TEMPO_LIMITE_S = 10
+
+
+def _conectar_ipv4_primeiro(endereco, timeout=socket._GLOBAL_DEFAULT_TIMEOUT, source_address=None):
+    """Como socket.create_connection, mas tentando antes um endereço IPv4.
+
+    Em algumas redes (como o Wi-Fi usado nos ensaios) o IPv6 do Telegram aceita a
+    conexão TCP mas trava no TLS. O Python tenta o IPv6 primeiro e, como o TCP conectou,
+    não passa para o IPv4: o envio ficava parado até o tempo-limite e a mensagem não saía.
+    """
+    host, porta = endereco
+    try:
+        ipv4 = socket.getaddrinfo(host, porta, socket.AF_INET, socket.SOCK_STREAM)
+    except OSError:
+        ipv4 = []
+    for *_, (ip, _) in ipv4:
+        try:
+            return socket.create_connection((ip, porta), timeout, source_address)
+        except OSError:
+            continue
+    return socket.create_connection(endereco, timeout, source_address)
+
+
+class _ConexaoIPv4Primeiro(http.client.HTTPSConnection):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._create_connection = _conectar_ipv4_primeiro   # o TLS continua usando o nome do host
+
+
+class _HTTPSIPv4Primeiro(urllib.request.HTTPSHandler):
+    def https_open(self, pedido):
+        return self.do_open(_ConexaoIPv4Primeiro, pedido, context=self._context)
+
+
+_abrir = urllib.request.build_opener(_HTTPSIPv4Primeiro()).open
 
 
 def carregar_credenciais(caminho, ambiente=None):
@@ -56,7 +92,7 @@ def chamar_api(token, metodo, parametros=None):
     corpo = urllib.parse.urlencode(parametros or {}).encode()
     pedido = urllib.request.Request(API % (token, metodo), data=corpo, method="POST")
     try:
-        with urllib.request.urlopen(pedido, timeout=TEMPO_LIMITE_S) as resposta:
+        with _abrir(pedido, timeout=TEMPO_LIMITE_S) as resposta:
             dados = json.loads(resposta.read())
     except urllib.error.HTTPError as erro:
         try:
