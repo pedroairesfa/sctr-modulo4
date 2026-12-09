@@ -34,6 +34,10 @@ Módulo 6 (chaves)   ── EST_CHAVE ─────▶ ┘
 
 O aviso por WhatsApp (optativo) foi trocado por um aviso pelo Telegram, de configuração mais simples.
 
+Relatório de requisitos (TR-01) em [`docs/`](docs/): a [versão 2.0](docs/requisitos_modulo4_v2.0.pdf),
+entregue em outubro, e a [versão 3.0](docs/requisitos_modulo4_v3.0.pdf), revisada após a entrega final,
+com a situação de cada requisito, os ensaios e o que mudou desde a 2.0.
+
 ## Como rodar
 
 Requer Python 3.8 ou mais novo; não há dependências além da biblioteca padrão.
@@ -168,3 +172,4 @@ evento de corrente e `corrente 60` passa do pickup de 50 A da função 50 do Mó
 | `modulo4/interface.py` | interface gráfica (tkinter) |
 | `modulo4/telegram.py` | aviso pelo Telegram, em uma thread própria |
 | `ferramentas/` | emissor de trip e receptor de relatório para testes |
+| `docs/` | relatório de requisitos TR-01 (versões 2.0 e 3.0; fonte da 3.0 em `docs/fonte/`) |

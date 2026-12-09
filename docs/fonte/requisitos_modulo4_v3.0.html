@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>TR-01 Módulo 4 – versão 3.0</title>
+<style>
+@page { size: A4; margin: 0; }
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: #fff; }
+body { font-family: Calibri, Carlito, "Segoe UI", sans-serif; color: #000; font-size: 11pt; line-height: 1.32; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.page { width: 210mm; height: 297mm; position: relative; overflow: hidden; page-break-after: always; break-after: page; }
+.page:last-child { page-break-after: auto; break-after: auto; }
+
+/* cabeçalho e rodapé das páginas de conteúdo */
+.topo { position: absolute; top: 0; left: 0; width: 210mm; height: 30mm; }
+.topo .faixa { position: absolute; top: 0; left: 0; right: 0; height: 9mm; background: linear-gradient(180deg, #3f88ad 0%, #8dbbd3 55%, rgba(255,255,255,0) 100%); }
+.topo img { position: absolute; left: 14mm; top: 11mm; width: 12mm; }
+.topo .barra { position: absolute; left: 30mm; top: 10mm; width: 0.3mm; height: 15mm; background: #9a9a9a; }
+.topo .txt { position: absolute; left: 32mm; top: 10.6mm; font-family: Arial, sans-serif; font-size: 7.2pt; color: #8a8a8a; line-height: 1.5; }
+.rodape { position: absolute; bottom: 0; left: 0; width: 210mm; height: 16mm; }
+.rodape .faixa { position: absolute; bottom: 0; left: 0; right: 0; height: 8mm; background: linear-gradient(0deg, #3f88ad 0%, #8dbbd3 50%, rgba(255,255,255,0) 100%); }
+.rodape .num { position: absolute; right: 20mm; top: 1mm; font-family: Arial, sans-serif; font-weight: 700; font-size: 8pt; }
+.corpo { position: absolute; top: 31mm; left: 20mm; right: 20mm; bottom: 18mm; }
+
+h1 { font-family: "Calibri Light", Calibri, sans-serif; font-weight: 300; font-size: 21pt; color: #1f3864; text-align: center; margin: 2mm 0 3mm; }
+h2 { font-family: "Calibri Light", Calibri, sans-serif; font-weight: 300; font-size: 15pt; color: #1f3864; margin: 4mm 0 1.5mm; }
+h3 { font-family: "Calibri Light", Calibri, sans-serif; font-weight: 300; font-size: 13pt; color: #1f3864; margin: 3mm 0 1.5mm; }
+p { margin: 0 0 2mm; text-align: justify; }
+p.rec { text-indent: 10mm; }
+ul, ol { margin: 0 0 2mm; padding-left: 9mm; }
+li { margin: 0 0 0.8mm; text-align: justify; }
+code, .mono { font-family: Consolas, "Courier New", monospace; font-size: 0.88em; }
+b.t { font-weight: 700; }
+
+/* figuras */
+.fig { margin: 2mm 0 3mm; }
+.fig .linha { height: 1mm; background: #7f7f7f; }
+.fig svg { display: block; width: 100%; height: auto; margin: 2mm 0; }
+.fig .leg { background: #d9d9d9; border-top: 0.8mm solid #7f7f7f; font-size: 9pt; padding: 0.8mm 2mm; }
+.fig .leg b { font-weight: 700; }
+.fig .leg i { font-style: italic; }
+
+/* tabelas */
+.tcap { font-size: 8.5pt; margin: 2mm 0 0.6mm; }
+.tcap b { font-weight: 700; }
+.tcap i { font-style: italic; }
+table { border-collapse: collapse; width: 100%; font-size: 9.2pt; line-height: 1.22; margin-bottom: 2.5mm; }
+th { background: #8eaadb; font-weight: 700; padding: 1.2mm 1.6mm; border: 0.25mm solid #000; text-align: center; font-size: 10pt; }
+td { border: 0.25mm solid #000; padding: 1.1mm 1.6mm; vertical-align: middle; }
+tr.z td { background: #dae3f3; }
+td.c { text-align: center; }
+table.cinza th { background: #d9d9d9; }
+table.linhas th { border-left: 0; border-right: 0; }
+table.linhas td { border-left: 0; border-right: 0; }
+.ok { color: #1e7b34; font-weight: 700; }
+.parcial { color: #9c5700; font-weight: 700; }
+pre.json { font-family: Consolas, monospace; font-size: 8.3pt; line-height: 1.25; background: #f2f2f2; border: 0.25mm solid #bfbfbf; padding: 2mm 3mm; margin: 1mm 0 2.5mm; white-space: pre; }
+
+/* capa */
+.capa .m4 { position: absolute; top: 112mm; left: 0; right: 0; text-align: center; font-family: "Calibri Light", Calibri, sans-serif; font-weight: 300; color: #00b050; font-size: 40pt; }
+.capa .titulo { position: absolute; top: 135mm; left: 22mm; right: 22mm; text-align: center; font-family: Arial, sans-serif; font-weight: 700; font-size: 22pt; line-height: 1.22; }
+.capa .pe { position: absolute; left: 20mm; bottom: 22mm; font-size: 9pt; line-height: 1.35; }
+.capa .pe .doc { font-weight: 700; }
+.capa .pe .ver { color: #7f7f7f; }
+.capa .pe .disc { font-family: Arial, sans-serif; font-weight: 700; color: #595959; font-size: 10pt; }
+.capa .pe .site { color: #1f4e9c; font-weight: 700; }
+
+/* folha de rosto */
+.rosto img { position: absolute; top: 20mm; left: 50%; width: 22mm; transform: translateX(-50%); }
+.rosto .univ { position: absolute; top: 47mm; left: 0; right: 0; text-align: center; font-family: Arial, sans-serif; font-weight: 700; color: #595959; font-size: 11pt; }
+.rosto .prof { position: absolute; top: 66mm; left: 0; right: 0; text-align: center; font-size: 11pt; line-height: 1.35; }
+.rosto .prof b { font-weight: 700; }
+.ficha { position: absolute; top: 132mm; left: 14mm; right: 14mm; border: 0.4mm solid #000; font-family: "Courier New", monospace; font-size: 7.3pt; }
+.ficha .l { display: flex; border-bottom: 0.3mm solid #000; }
+.ficha .l:last-child { border-bottom: 0; }
+.ficha .c { padding: 0.8mm 1.4mm 1.4mm; border-right: 0.3mm solid #000; }
+.ficha .c:last-child { border-right: 0; }
+.ficha .r { display: block; font-family: Arial, sans-serif; font-weight: 700; font-size: 7.2pt; margin-bottom: 0.4mm; }
+
+/* histórico e sumário */
+.arte { position: absolute; top: 0; left: 0; width: 210mm; height: 48mm; }
+.arte2 { position: absolute; bottom: 0; left: 0; width: 210mm; height: 30mm; }
+.sumario { background: #eef3fa; padding: 0 0 2mm; }
+.sumario .cab { background: #6fa1d8; font-family: Calibri, sans-serif; font-weight: 700; font-size: 25pt; text-align: center; padding: 2.5mm 0; }
+.sumario .it { display: flex; font-size: 10.5pt; padding: 0 2mm; line-height: 1.55; }
+.sumario .it .n { flex: 0 0 auto; }
+.sumario .it .p { flex: 1 1 auto; border-bottom: 0.3mm dotted #000; margin: 0 1mm 1.3mm; }
+.sumario .it .pg { flex: 0 0 auto; }
+.sumario .s1 { padding-left: 6mm; font-variant: small-caps; }
+.sumario .s2 { padding-left: 11mm; font-style: italic; }
+.titulo-hist { position: absolute; top: 38mm; left: 0; right: 0; text-align: center; font-weight: 700; font-size: 25pt; }
+</style>
+</head>
+<body>
+
+<!-- ===================== 1. CAPA ===================== -->
+<div class="page capa">
+  <div class="m4">MÓDULO 4:</div>
+  <div class="titulo">SOFTWARE DE FILTRAGEM DE PARÂMETROS E EVENTOS EM TEMPO REAL DE SUBSTAÇÕES DE ENERGIA</div>
+  <div class="pe">
+    <div class="doc">Documento TR-01</div>
+    <div class="ver">Versão 3.0 de dezembro de 2026</div>
+    <div class="disc">Projeto da disciplina Sistemas Computacionais em Tempo Real</div>
+    <div class="site">www.feelt.ufu.br</div>
+  </div>
+</div>
+
+<!-- ===================== 2. FOLHA DE ROSTO ===================== -->
+<div class="page rosto">
+  <img src="logo-ufu.png" alt="UFU">
+  <div class="univ">UNIVERSIDADE FEDERAL DE UBERLÂNDIA</div>
+  <div class="prof"><b>Alan Petrônio Pinheiro</b><br>Professor da Disciplina – UFU/LRI<br><br><b>Execução:</b><br>Pedro Aires</div>
+  <div class="ficha">
+    <div class="l"><div class="c" style="width:28%"><span class="r">1. DATA VERSÃO ORIGINAL</span>20-10-2026</div><div class="c" style="width:27%"><span class="r">2. DATA ÚLTIMA ATUALIZAÇÃO</span>08-12-2026</div><div class="c" style="width:45%"><span class="r">3. DATA COBERTA</span>OUT/26 ATÉ DEZ/26</div></div>
+    <div class="l"><div class="c" style="width:55%"><span class="r">4. TÍTULO DESTE DOCUMENTO</span>REPORTE TÉCNICO DA APLICAÇÃO DE FILTRAGEM DE PARÂMETROS E EVENTOS EM TEMPO REAL</div><div class="c" style="width:45%;padding:0"><div style="padding:0.8mm 1.4mm 1.4mm;border-bottom:0.3mm solid #000"><span class="r">5a. PROCESSO SEI DO P&amp;D</span>-</div><div style="padding:0.8mm 1.4mm 1.4mm"><span class="r">5b. NÚMERO PROJETO P&amp;D</span>-</div></div></div>
+    <div class="l"><div class="c" style="width:55%"><span class="r">6. AUTOR(ES)</span>PEDRO AIRES – 12221ECP002</div><div class="c" style="width:45%;padding:0"><div style="padding:0.8mm 1.4mm 1.4mm;border-bottom:0.3mm solid #000"><span class="r">5c. ETAPA DO PROJETO</span>TODAS</div><div style="padding:0.8mm 1.4mm 1.4mm"><span class="r">5d. TIPO DE PRODUTO</span>DOCUMENTAÇÃO TÉCNICA DE SOFTWARE DE DISCIPLINA SCTR</div></div></div>
+    <div class="l"><div class="c" style="width:55%"><span class="r">7. ENDEREÇO</span>AV. JOÃO NAVES DE ÁVILA, 2121, BLOCO 1E – UBERLÂNDIA - MG</div><div class="c" style="width:45%"><span class="r">8. NÚMERO DO DOCUMENTO</span><div style="text-align:center;font-weight:700;font-size:12pt">TR-01</div></div></div>
+    <div class="l"><div class="c" style="width:100%"><span class="r">9. DISTRIBUIÇÃO DESTE DOCUMENTO</span>DISTRIBUIÇÃO ABERTA A TODOS OS INTERESSADOS.</div></div>
+    <div class="l"><div class="c" style="width:100%;min-height:11mm"><span class="r">10. NOTAS COMPLEMENTARES</span>VERSÃO REVISADA APÓS A ENTREGA FINAL DO MÓDULO. CÓDIGO-FONTE: GITHUB.COM/PEDROAIRESFA/SCTR-MODULO4</div></div>
+    <div class="l"><div class="c" style="width:100%"><span class="r">11. RESUMO</span>ESTE DOCUMENTO DESCREVE A MODELAGEM E A IMPLEMENTAÇÃO DA APLICAÇÃO QUE FILTRA PARÂMETROS E EVENTOS RECEBIDOS DOS DEMAIS MÓDULOS POR MEIO DE CONDIÇÕES CADASTRADAS PELO USUÁRIO, CADA UMA EM UMA THREAD INDEPENDENTE. TODOS OS MÓDULOS CONSTITUEM UM SISTEMA SUPERVISÓRIO PARA O SETOR ELÉTRICO.</div></div>
+    <div class="l"><div class="c" style="width:100%"><span class="r">12. PALAVRAS-CHAVE</span>P&amp;D, IOT, SISTEMA EM TEMPO REAL, SISTEMA SUPERVISÓRIO, IDENTIFICAÇÃO DE EVENTOS ELÉTRICOS EM SUBESTAÇÕES DE ENERGIA.</div></div>
+    <div class="l"><div class="c" style="width:27%"><span class="r">13. CLASSIFICAÇÃO SEGURANÇA:</span><div style="text-align:center;color:#00b050;font-weight:700;margin-top:1.5mm">ABERTA</div></div><div class="c" style="width:20%"><span class="r">14. NÚMERO DE PÁGINAS</span><div style="text-align:center;margin-top:1.5mm">17</div></div><div class="c" style="width:53%"><span class="r">15. NOME DO RESPONSÁVEL PRINCIPAL E CONTATO</span>ALAN PETRÔNIO PINHEIRO. EMAIL: alan_petronio@yahoo.com.br.<br>TELEFONE: (34)3239-4701</div></div>
+  </div>
+</div>
+
+<!-- ===================== 3. HISTÓRICO E SUMÁRIO ===================== -->
+<div class="page">
+  <svg class="arte" viewBox="0 0 210 48" preserveAspectRatio="none">
+    <defs><linearGradient id="ga" x1="0" x2="1"><stop offset="0" stop-color="#3aa6b9"/><stop offset="0.6" stop-color="#4a86ad"/><stop offset="1" stop-color="#3c6f95"/></linearGradient></defs>
+    <polygon points="0,0 210,0 210,44 60,18 0,30" fill="url(#ga)"/>
+    <polygon points="0,0 48,0 0,30" fill="#3d3d3d"/>
+    <polygon points="150,0 210,0 210,38" fill="#3d3d3d"/>
+    <polygon points="60,18 210,44 210,48" fill="#c9d6de"/>
+  </svg>
+  <div class="titulo-hist">HISTÓRICO DE VERSÕES DESTE TR</div>
+  <div class="corpo" style="top:56mm">
+    <div class="tcap"><b>Tabela 1</b> – <i>Histórico de versões deste reporte técnico.</i></div>
+    <table class="linhas" style="font-size:8.6pt">
+      <tr><th style="background:#6fa1d8;width:18%">Versão</th><th style="background:#6fa1d8;width:13%">Data</th><th style="background:#6fa1d8">Modificações</th></tr>
+      <tr><td class="c">1.0</td><td class="c">outubro/2026</td><td><ul style="margin:0;padding-left:4mm"><li>Visão geral da solução</li><li>Principais elementos de projeto</li><li>Requerimentos básicos</li><li>Modelagem de pacotes e fluxo de pacotes</li></ul></td></tr>
+      <tr><td class="c">2.0</td><td class="c">outubro/2026</td><td><ul style="margin:0;padding-left:4mm"><li>Distribuição de responsabilidades da equipe</li><li>Correções gerais</li></ul></td></tr>
+      <tr><td class="c">3.0</td><td class="c">dezembro/2026</td><td><ul style="margin:0;padding-left:4mm"><li>Revisão completa após a entrega final: texto, requisitos e modelos refletem o software entregue</li><li>Condições tipo <i>query</i> com ID, uma thread por condição e integração com os Módulos 1, 2, 3 e 6</li><li>Nova máquina de estados, arquitetura de threads e formatos reais dos pacotes</li><li>Novas seções: 4 – Validação e ensaios; 5 – Alterações em relação à versão 2.0</li></ul></td></tr>
+    </table>
+    <div class="sumario" style="margin-top:8mm">
+      <div class="cab">SUMÁRIO</div>
+      <div style="height:3mm"></div>
+      <div class="it"><span class="n">RESUMO GERAL</span><span class="p"></span><span class="pg">4</span></div>
+      <div class="it"><span class="n">1 – INTRODUÇÃO: VISÃO GERAL DA SOLUÇÃO</span><span class="p"></span><span class="pg">4</span></div>
+      <div class="it s1"><span class="n">1.1 – Propósito e escopo</span><span class="p"></span><span class="pg">4</span></div>
+      <div class="it s1"><span class="n">1.2 – Produto: perspectivas e funções</span><span class="p"></span><span class="pg">5</span></div>
+      <div class="it s1"><span class="n">1.3 – Restrições do produto e considerações</span><span class="p"></span><span class="pg">6</span></div>
+      <div class="it"><span class="n">2 – REQUISITOS</span><span class="p"></span><span class="pg">6</span></div>
+      <div class="it s1"><span class="n">2.1 – Cenários de uso</span><span class="p"></span><span class="pg">6</span></div>
+      <div class="it s1"><span class="n">2.2 – Requisitos e validação</span><span class="p"></span><span class="pg">8</span></div>
+      <div class="it s1"><span class="n">2.3 – Versionamento</span><span class="p"></span><span class="pg">10</span></div>
+      <div class="it s1"><span class="n">2.4 – Distribuição de responsabilidades</span><span class="p"></span><span class="pg">10</span></div>
+      <div class="it s1"><span class="n">2.5 – Elementos de projeto</span><span class="p"></span><span class="pg">11</span></div>
+      <div class="it s2"><span class="n">2.5.1 – Máquina de estados</span><span class="p"></span><span class="pg">11</span></div>
+      <div class="it s2"><span class="n">2.5.2 – Threads e sincronização</span><span class="p"></span><span class="pg">12</span></div>
+      <div class="it"><span class="n">3 – MODELAGEM</span><span class="p"></span><span class="pg">13</span></div>
+      <div class="it s1"><span class="n">3.1 – Blocos de elementos principais</span><span class="p"></span><span class="pg">13</span></div>
+      <div class="it s1"><span class="n">3.2 – Fluxo geral de pacotes</span><span class="p"></span><span class="pg">13</span></div>
+      <div class="it s1"><span class="n">3.3 – Linguagem das condições</span><span class="p"></span><span class="pg">15</span></div>
+      <div class="it"><span class="n">4 – VALIDAÇÃO E ENSAIOS</span><span class="p"></span><span class="pg">16</span></div>
+      <div class="it"><span class="n">5 – ALTERAÇÕES EM RELAÇÃO À VERSÃO 2.0</span><span class="p"></span><span class="pg">17</span></div>
+    </div>
+  </div>
+  <svg class="arte2" viewBox="0 0 210 30" preserveAspectRatio="none">
+    <defs><linearGradient id="gb" x1="0" x2="1"><stop offset="0" stop-color="#3aa6b9"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></linearGradient></defs>
+    <polygon points="0,10 70,22 0,30" fill="#3d3d3d"/>
+    <polygon points="0,30 62,14 110,30" fill="url(#gb)"/>
+    <polygon points="90,30 210,22 210,30" fill="#4a86ad" opacity="0.55"/>
+  </svg>
+  <div class="rodape" style="background:none"><span class="num">3</span></div>
+</div>
+
+<!-- ===================== 4. RESUMO + 1.1 ===================== -->
+<div class="page">
+  <div class="topo"><div class="faixa"></div><img src="logo-ufu.png" alt=""><div class="barra"></div><div class="txt">TR01: Reporte técnico de sistema de filtragem de parâmetros e eventos para disciplina de STR<br>Graduação em Eng. de Computação – Faculdade de Eng. Elétrica - Univ. Fed. Uberlândia<br>Versão deste documento: 3.0 de dezembro de 2026</div></div>
+  <div class="corpo">
+    <h1>RESUMO GERAL</h1>
+    <p class="rec">Este reporte técnico aborda os elementos do software (módulo) de “Filtragem de Parâmetros e Eventos em Tempo Real” que compõe a solução do sistema supervisório para o setor elétrico. O módulo recebe pela rede os pacotes JSON dos demais módulos e os confronta com condições cadastradas pelo usuário, escritas de forma semelhante a uma <i>query</i>. Cada condição tem um ID e é avaliada por uma thread independente; quando passa a ser atendida, a interface mostra “ID condição atendida!”, um relatório é enviado ao módulo de monitoramento visual e, se configurado, uma mensagem é enviada pelo Telegram. Esta versão 3.0 descreve o software como entregue; as diferenças em relação à versão 2.0 estão resumidas na seção 5.</p>
+    <h1 style="margin-top:4mm">1 – Introdução: visão geral da solução</h1>
+    <h2>1.1 – Propósito e escopo</h2>
+    <p class="rec">O propósito do sistema é ler continuamente os pacotes UDP que circulam na rede Ethernet da subestação: as medições de corrente das MUs (Módulo 1), os trips das funções de proteção 50/51 (Módulo 2) e o estado das chaves (Módulo 6). Esses dados são confrontados com regras arbitrárias, definidas dinamicamente pelo usuário. O sistema identifica a <b>mudança de estado</b> de cada condição (ativação ou desativação), avisa o usuário e envia um relatório em JSON ao Módulo 3. O relatório sai a cada 0,5 s, como sinal de vida para o Módulo 3, e também imediatamente a cada mudança de estado.</p>
+    <div class="fig"><div class="linha"></div>
+      <svg viewBox="0 0 640 215" font-family="Calibri, sans-serif" font-size="11">
+        <defs><marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#4472c4"/></marker></defs>
+        <g fill="none" stroke="#4472c4" stroke-width="1.2" marker-start="url(#a1)" marker-end="url(#a1)">
+          <path d="M175 38L262 100"/><path d="M175 110H255"/><path d="M175 182L262 120"/>
+          <path d="M375 100L455 45"/><path d="M375 110H455"/><path d="M375 120L455 178"/>
+        </g>
+        <ellipse cx="315" cy="110" rx="58" ry="26" fill="#dbe5f1" stroke="#1f3864" stroke-width="1.2"/>
+        <text x="315" y="106" text-anchor="middle" font-size="10" fill="#1f3864" font-weight="700">SWITCH /</text>
+        <text x="315" y="119" text-anchor="middle" font-size="10" fill="#1f3864" font-weight="700">ROTEADOR</text>
+        <g fill="#bfbfbf" stroke="#7f7f7f"><rect x="10" y="12" width="165" height="52"/><rect x="10" y="84" width="165" height="52"/><rect x="458" y="16" width="172" height="58"/><rect x="458" y="88" width="172" height="44"/><rect x="458" y="150" width="172" height="52"/></g>
+        <rect x="10" y="156" width="165" height="52" fill="#fff2cc" stroke="#000" stroke-width="1.5"/>
+        <g text-anchor="middle" fill="#595959" font-style="italic" font-size="10.5">
+          <text x="92" y="32" font-weight="700" font-style="normal" fill="#404040">Módulo 1:</text><text x="92" y="45">hardware de medição</text><text x="92" y="57">contínua (MU)</text>
+          <text x="92" y="104" font-weight="700" font-style="normal" fill="#404040">Módulo 2:</text><text x="92" y="117">identificação de curto-circuito</text><text x="92" y="129">funções de proteção 50/51</text>
+          <text x="544" y="36" font-weight="700" font-style="normal" fill="#404040">Módulo 3:</text><text x="544" y="49">IHM: monitoramento visual,</text><text x="544" y="61">alarmes e comando das chaves</text>
+          <text x="544" y="106" font-weight="700" font-style="normal" fill="#404040">Módulo 5:</text><text x="544" y="120">CEP – eventos da cidade</text>
+          <text x="544" y="170" font-weight="700" font-style="normal" fill="#404040">Módulo 6:</text><text x="544" y="183">atuador: relé que abre e fecha</text><text x="544" y="195">a chave e informa o estado</text>
+        </g>
+        <g text-anchor="middle" font-size="10.5"><text x="92" y="176" font-weight="700">Módulo 4:</text><text x="92" y="189">filtragem de parâmetros e</text><text x="92" y="201">eventos em tempo real</text></g>
+      </svg>
+      <div class="leg"><b>Figura 1.1.1:</b> Visão geral de escopo: os seis módulos do sistema supervisório.</div>
+    </div>
+    <p style="margin-bottom:1mm">A saber:</p>
+    <ol style="font-size:10.5pt">
+      <li>Módulo (hardware) de medição contínua – MU: envia os valores RMS das correntes;</li>
+      <li>Módulo de identificação de curto-circuito (funções ANSI 50 e 51): envia o trip;</li>
+      <li>Módulo de monitoramento visual (IHM): recebe o relatório do Módulo 4;</li>
+      <li>Módulo de filtragem de parâmetros e eventos em tempo real (este documento);</li>
+      <li>Módulo de <i>complex event processing</i> (CEP) para eventos da cidade;</li>
+      <li>Módulo atuador (relé): abre e fecha a chave e envia o seu estado.</li>
+    </ol>
+  </div>
+  <div class="rodape"><div class="faixa"></div><span class="num">4</span></div>
+</div>
+
+<!-- ===================== 5. 1.2 ===================== -->
+<div class="page">
+  <div class="topo"><div class="faixa"></div><img src="logo-ufu.png" alt=""><div class="barra"></div><div class="txt">TR01: Reporte técnico de sistema de filtragem de parâmetros e eventos para disciplina de STR<br>Graduação em Eng. de Computação – Faculdade de Eng. Elétrica - Univ. Fed. Uberlândia<br>Versão deste documento: 3.0 de dezembro de 2026</div></div>
+  <div class="corpo">
+    <h2 style="margin-top:2mm">1.2 – Produto: perspectivas e funções</h2>
+    <p class="rec">Com base no propósito apresentado na seção 1.1, o módulo tem como principais funções:</p>
+    <ol>
+      <li>Permitir que o usuário cadastre, edite e remova condições em tempo de execução, cada uma com um ID inteiro automático;</li>
+      <li>Avaliar cada condição em uma thread independente, sobre os campos dos pacotes dos Módulos 1, 2 e 6;</li>
+      <li>Identificar a mudança de estado de cada condição (ativação/desativação) e mostrar “ID condição atendida!”;</li>
+      <li>Emitir o relatório em formato de pacote JSON para o Módulo 3 e, opcionalmente, avisar pelo Telegram.</li>
+    </ol>
+    <div class="fig"><div class="linha"></div>
+      <svg viewBox="0 0 640 262" font-family="Calibri, sans-serif" font-size="11">
+        <defs><marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#4472c4"/></marker></defs>
+        <rect x="566" y="8" width="66" height="246" fill="#a6a6a6" stroke="#7f7f7f"/>
+        <text x="599" y="126" text-anchor="middle" fill="#fff" font-size="12">Rede</text><text x="599" y="141" text-anchor="middle" fill="#fff" font-size="12">Ethernet</text>
+        <text x="528" y="14" text-anchor="middle" font-size="8.5" font-weight="700">[input]</text><text x="528" y="24" text-anchor="middle" font-size="8.5" font-weight="700">N pacotes</text>
+        <g fill="none" stroke="#4472c4" stroke-width="1.2" marker-end="url(#a2)">
+          <path d="M566 34H502"/><path d="M566 44H502"/><path d="M566 54H502"/>
+          <path d="M386 44H352"/>
+          <path d="M276 66V96"/>
+          <path d="M120 126H176"/>
+          <path d="M276 146V176"/>
+          <path d="M378 200H400V112H412"/><path d="M378 200H412"/><path d="M378 200H400V238H412"/>
+          <path d="M548 200H566"/><path d="M548 238H566"/>
+        </g>
+        <g fill="#a9d18e" stroke="#548235">
+          <rect x="386" y="22" width="116" height="44"/><rect x="176" y="22" width="176" height="44"/><rect x="176" y="96" width="202" height="50"/><rect x="176" y="176" width="202" height="48"/>
+          <rect x="412" y="94" width="136" height="36"/><rect x="412" y="180" width="136" height="38"/><rect x="412" y="224" width="136" height="28"/>
+        </g>
+        <rect x="10" y="86" width="110" height="82" fill="#4472c4" stroke="#2f528f"/>
+        <g text-anchor="middle" fill="#000">
+          <text x="444" y="40">Recepção dos</text><text x="444" y="54">pacotes (T_RX)</text>
+          <text x="264" y="40">Tabela de valores</text><text x="264" y="54">(último valor por MU e chave)</text>
+          <text x="277" y="116">Avaliação das condições</text><text x="277" y="131">(uma thread por condição)</text>
+          <text x="277" y="196">Identificação de alteração</text><text x="277" y="211">de estado das condições</text>
+          <text x="480" y="109" font-size="10">Aviso na janela:</text><text x="480" y="122" font-size="10">“ID condição atendida!”</text>
+          <text x="480" y="197" font-size="10">Relatório ao Módulo 3</text><text x="480" y="210" font-size="10">(RELATORIO_M4)</text>
+          <text x="480" y="242" font-size="10">Telegram (optativo)</text>
+        </g>
+        <g text-anchor="middle" fill="#fff"><text x="65" y="110" font-size="12">[UI]</text><text x="65" y="127">Cadastro de</text><text x="65" y="141">condições</text><text x="65" y="155">(ID, etiqueta…)</text></g>
+        <text x="528" y="176" text-anchor="middle" font-size="8.5" font-weight="700">[output]</text>
+        <rect x="160" y="236" width="150" height="20" fill="#fff" stroke="#000" stroke-width="0.8"/><text x="235" y="250" text-anchor="middle" font-size="9.5">≤ 0,5 s (periódico) · na hora (mudança)</text>
+      </svg>
+      <div class="leg"><b>Figura 1.2.1:</b> <i>Principais elementos do projeto.</i></div>
+    </div>
+    <p class="rec">Para entender o sistema, comecemos a análise observando a <b>Figura 1.2.1</b>. Com base nisto, descrevem-se os elementos:</p>
+    <ul style="font-size:10.5pt">
+      <li><b>Recepção dos pacotes:</b> uma única thread (T_RX) escuta as portas UDP 5004 (Módulo 1) e 8080 (barramento dos Módulos 2 e 6) com <i>selectors</i>: ela é acordada a cada datagrama, sem intervalo fixo de <i>polling</i>, decodifica o JSON e grava os campos na tabela de valores.</li>
+      <li><b>Cadastro de condições:</b> o usuário escreve a condição como uma <i>query</i> (ex.: <code>MU-01.Ia &gt; 50 A &amp;&amp; MU-01.trip</code>), com etiqueta, cor, atraso de confirmação e aviso pelo Telegram. O ID é atribuído automaticamente e não é reaproveitado.</li>
+      <li><b>Avaliação das condições:</b> cada condição é uma thread que dorme até chegar dado novo e então avalia sua expressão para cada MU, com lógica de três valores (verdadeiro, falso ou desconhecido).</li>
+      <li><b>Identificação de alteração de estado:</b> só a passagem de não atendida para atendida (ou o contrário) gera aviso e conta evento; uma condição que segue atendida não repete o aviso.</li>
+      <li><b>Envio do relatório:</b> a thread T_REL envia o <code>RELATORIO_M4</code> a cada 0,5 s e, a cada mudança de estado, um relatório extra imediato (intervalo mínimo de 50 ms entre extras).</li>
+    </ul>
+  </div>
+  <div class="rodape"><div class="faixa"></div><span class="num">5</span></div>
+</div>
+
+<!-- ===================== 6. 1.3 + 2.1 ===================== -->
+<div class="page">
+  <div class="topo"><div class="faixa"></div><img src="logo-ufu.png" alt=""><div class="barra"></div><div class="txt">TR01: Reporte técnico de sistema de filtragem de parâmetros e eventos para disciplina de STR<br>Graduação em Eng. de Computação – Faculdade de Eng. Elétrica - Univ. Fed. Uberlândia<br>Versão deste documento: 3.0 de dezembro de 2026</div></div>
+  <div class="corpo">
+    <h2 style="margin-top:2mm">1.3 – Restrições do produto e considerações</h2>
+    <p class="rec">A solução foi testada nas condições descritas na seção 4. Nelas, foram identificadas as seguintes restrições e considerações de projeto.</p>
+    <div class="tcap"><b>Tabela 1.3.1:</b> <i>Restrições e limitações previstas para o sistema.</i></div>
+    <table class="cinza" style="font-size:9pt">
+      <tr><th style="width:6%">Nº</th><th style="width:28%">Restrição/limitação</th><th>Descrição/detalhamento</th></tr>
+      <tr><td class="c">1</td><td class="c">Recepção orientada a eventos</td><td>Não há intervalo fixo de <i>polling</i>: a T_RX é acordada a cada pacote. Para não refazer a conta a cada um dos até 1280 pacotes/s de um evento, cada condição avalia no máximo uma vez a cada 5 ms.</td></tr>
+      <tr class="z"><td class="c">2</td><td class="c">Dependência de conectividade UDP</td><td>Não há confirmação de entrega. As perdas são contadas pelo campo <code>sequencia</code> de cada MU, e uma MU sem pacotes há mais de 1 s (chave: 3 s) fica com os campos desconhecidos, sem disparar condições.</td></tr>
+      <tr><td class="c">3</td><td class="c">Número de condições</td><td>Uma thread por condição, todas acordadas a cada pacote. Usado com até 18 condições sem atraso perceptível na interface.</td></tr>
+      <tr class="z"><td class="c">4</td><td class="c">Mesma rede local</td><td>O relatório sai em <i>broadcast</i> (255.255.255.255:8080) por cada interface de rede do computador; os módulos precisam estar na mesma sub-rede, ou o destino deve ser configurado.</td></tr>
+      <tr><td class="c">5</td><td class="c">Aviso pelo Telegram</td><td>Depende de acesso à internet; roda em thread própria, envia no máximo uma mensagem a cada 30 s por condição, e uma falha não afeta o restante do módulo.</td></tr>
+    </table>
+    <h1 style="margin-top:4mm">2 – Requisitos</h1>
+    <h2>2.1 – Cenários de uso</h2>
+    <p>Os seguintes cenários foram identificados para este sistema.</p>
+    <ol type="a" style="margin-bottom:1mm"><li><b>Cenário 1 – operação sem alteração de estado:</b> os pacotes chegam e atualizam a tabela de valores; as threads reavaliam suas condições, mas nenhuma muda de estado. Só o relatório periódico é enviado.</li></ol>
+    <div class="fig"><div class="linha"></div>
+      <svg viewBox="0 0 640 96" font-family="Calibri, sans-serif" font-size="10">
+        <defs><marker id="a3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#4472c4"/></marker></defs>
+        <g stroke="#ff0000" stroke-width="3"><path d="M14 6V92"/><path d="M26 6V92"/><path d="M38 6V92"/></g>
+        <text x="330" y="14" text-anchor="middle" font-weight="700" font-size="10.5">CENÁRIO 1 – Operação sem alteração de estado</text>
+        <g fill="none" stroke="#4472c4" stroke-width="1.2" marker-end="url(#a3)"><path d="M40 56H58"/><path d="M182 56H200"/><path d="M324 56H342"/><path d="M466 56H484"/></g>
+        <g fill="#fff" stroke="#2f528f" stroke-width="1.1"><rect x="58" y="30" width="124" height="52"/><rect x="200" y="30" width="124" height="52"/><rect x="342" y="30" width="124" height="52"/><rect x="484" y="30" width="150" height="52"/></g>
+        <g text-anchor="middle"><text x="120" y="47">A) Recebe pacote</text><text x="120" y="60">dos Módulos 1, 2 ou 6</text><text x="120" y="73">(T_RX)</text>
+        <text x="262" y="53">B) Atualiza a tabela</text><text x="262" y="66">de valores</text>
+        <text x="404" y="47">C) Threads reavaliam;</text><text x="404" y="60">nenhuma condição</text><text x="404" y="73">muda de estado</text>
+        <text x="559" y="53">D) Só o relatório periódico</text><text x="559" y="66">(a cada 0,5 s)</text></g>
+      </svg>
+      <div class="leg"><b>Figura 2.1.1:</b> <i>Cenário de aplicação.</i></div>
+    </div>
+  </div>
+  <div class="rodape"><div class="faixa"></div><span class="num">6</span></div>
+</div>
+
+<!-- ===================== 7. cenários 2 e 3 ===================== -->
+<div class="page">
+  <div class="topo"><div class="faixa"></div><img src="logo-ufu.png" alt=""><div class="barra"></div><div class="txt">TR01: Reporte técnico de sistema de filtragem de parâmetros e eventos para disciplina de STR<br>Graduação em Eng. de Computação – Faculdade de Eng. Elétrica - Univ. Fed. Uberlândia<br>Versão deste documento: 3.0 de dezembro de 2026</div></div>
+  <div class="corpo">
+    <ol type="a" start="2" style="margin-top:3mm"><li><b>Cenário 2 – operação em ativação:</b> uma condição passa a ser verdadeira (e, se tiver atraso, continua verdadeira durante todo o atraso). A thread conta um evento, a interface mostra “ID condição atendida!”, um relatório é enviado na hora ao Módulo 3 e, se marcado, sai a mensagem pelo Telegram.</li></ol>
+    <div class="fig"><div class="linha"></div>
+      <svg viewBox="0 0 640 96" font-family="Calibri, sans-serif" font-size="10">
+        <defs><marker id="a4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#4472c4"/></marker></defs>
+        <g stroke="#ff0000" stroke-width="3"><path d="M14 6V92"/><path d="M26 6V92"/><path d="M38 6V92"/></g>
+        <text x="330" y="14" text-anchor="middle" font-weight="700" font-size="10.5">CENÁRIO 2 – Operação em ativação de condição</text>
+        <g fill="none" stroke="#4472c4" stroke-width="1.2" marker-end="url(#a4)"><path d="M40 56H58"/><path d="M182 56H200"/><path d="M324 56H342"/><path d="M466 56H484"/></g>
+        <g fill="#fff" stroke="#2f528f" stroke-width="1.1"><rect x="58" y="30" width="124" height="52"/><rect x="200" y="30" width="124" height="52"/><rect x="342" y="30" width="124" height="52"/><rect x="484" y="24" width="150" height="64"/></g>
+        <g text-anchor="middle"><text x="120" y="47">A) Recebe pacote</text><text x="120" y="60">dos Módulos 1, 2 ou 6</text><text x="120" y="73">(T_RX)</text>
+        <text x="262" y="53">B) Atualiza a tabela</text><text x="262" y="66">e acorda as threads</text>
+        <text x="404" y="47">C) A condição passa</text><text x="404" y="60">a verdadeira (após</text><text x="404" y="73">o atraso, se houver)</text>
+        <text x="559" y="41">D) “ID condição atendida!”,</text><text x="559" y="54">relatório imediato</text><text x="559" y="67">ao Módulo 3 e</text><text x="559" y="80">Telegram (se marcado)</text></g>
+      </svg>
+      <div class="leg"><b>Figura 2.1.2:</b> <i>Cenário de aplicação.</i></div>
+    </div>
+    <ol type="a" start="3"><li><b>Cenário 3 – operação em desativação:</b> uma condição atendida deixa de ser verdadeira. A interface mostra “ID … deixou de ser atendida” e um relatório é enviado na hora ao Módulo 3. A desativação não tem atraso.</li></ol>
+    <div class="fig"><div class="linha"></div>
+      <svg viewBox="0 0 640 96" font-family="Calibri, sans-serif" font-size="10">
+        <defs><marker id="a5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#4472c4"/></marker></defs>
+        <g stroke="#ff0000" stroke-width="3"><path d="M14 6V92"/><path d="M26 6V92"/><path d="M38 6V92"/></g>
+        <text x="330" y="14" text-anchor="middle" font-weight="700" font-size="10.5">CENÁRIO 3 – Operação em desativação de condição</text>
+        <g fill="none" stroke="#4472c4" stroke-width="1.2" marker-end="url(#a5)"><path d="M40 56H58"/><path d="M182 56H200"/><path d="M324 56H342"/><path d="M466 56H484"/></g>
+        <g fill="#fff" stroke="#2f528f" stroke-width="1.1"><rect x="58" y="30" width="124" height="52"/><rect x="200" y="30" width="124" height="52"/><rect x="342" y="30" width="124" height="52"/><rect x="484" y="30" width="150" height="52"/></g>
+        <g text-anchor="middle"><text x="120" y="47">A) Recebe pacote</text><text x="120" y="60">dos Módulos 1, 2 ou 6</text><text x="120" y="73">(T_RX)</text>
+        <text x="262" y="53">B) Atualiza a tabela</text><text x="262" y="66">e acorda as threads</text>
+        <text x="404" y="53">C) A condição deixa</text><text x="404" y="66">de ser verdadeira</text>
+        <text x="559" y="47">D) “deixou de ser</text><text x="559" y="60">atendida” e relatório</text><text x="559" y="73">imediato ao Módulo 3</text></g>
+      </svg>
+      <div class="leg"><b>Figura 2.1.3:</b> <i>Cenário de aplicação.</i></div>
+    </div>
+    <ol type="a" start="4"><li><b>Cenário 4 – perda de comunicação (novo nesta versão):</b> uma MU para de enviar por mais de 1 s, ou uma chave por mais de 3 s. Os campos dela passam a ser desconhecidos e as condições que dependem deles ficam “sem dados”, sem disparar e sem usar o último valor guardado. Quando os pacotes voltam, a avaliação recomeça sozinha.</li></ol>
+    <div class="fig"><div class="linha"></div>
+      <svg viewBox="0 0 640 96" font-family="Calibri, sans-serif" font-size="10">
+        <defs><marker id="a6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#4472c4"/></marker></defs>
+        <g stroke="#ff0000" stroke-width="3" stroke-dasharray="5 6"><path d="M14 6V92"/><path d="M26 6V92"/><path d="M38 6V92"/></g>
+        <text x="330" y="14" text-anchor="middle" font-weight="700" font-size="10.5">CENÁRIO 4 – Perda de comunicação</text>
+        <g fill="none" stroke="#4472c4" stroke-width="1.2" marker-end="url(#a6)"><path d="M40 56H58"/><path d="M182 56H200"/><path d="M324 56H342"/><path d="M466 56H484"/></g>
+        <g fill="#fff" stroke="#2f528f" stroke-width="1.1"><rect x="58" y="30" width="124" height="52"/><rect x="200" y="30" width="124" height="52"/><rect x="342" y="30" width="124" height="52"/><rect x="484" y="30" width="150" height="52"/></g>
+        <g text-anchor="middle"><text x="120" y="47">A) MU sem pacotes</text><text x="120" y="60">há mais de 1 s</text><text x="120" y="73">(chave: 3 s)</text>
+        <text x="262" y="53">B) Campos ficam</text><text x="262" y="66">desconhecidos</text>
+        <text x="404" y="47">C) Condição fica</text><text x="404" y="60">“sem dados” e</text><text x="404" y="73">não dispara</text>
+        <text x="559" y="53">D) Volta sozinha quando</text><text x="559" y="66">os pacotes retornam</text></g>
+      </svg>
+      <div class="leg"><b>Figura 2.1.4:</b> <i>Cenário de aplicação.</i></div>
+    </div>
+  </div>
+  <div class="rodape"><div class="faixa"></div><span class="num">7</span></div>
+</div>
+
+<!-- ===================== 8. 2.2 (parte 1) ===================== -->
+<div class="page">
+  <div class="topo"><div class="faixa"></div><img src="logo-ufu.png" alt=""><div class="barra"></div><div class="txt">TR01: Reporte técnico de sistema de filtragem de parâmetros e eventos para disciplina de STR<br>Graduação em Eng. de Computação – Faculdade de Eng. Elétrica - Univ. Fed. Uberlândia<br>Versão deste documento: 3.0 de dezembro de 2026</div></div>
+  <div class="corpo">
+    <h2 style="margin-top:2mm">2.2 – Requisitos e validação</h2>
+    <p class="rec">A tabela abaixo reúne os requisitos da versão 2.0 e os requisitos do professor para o Módulo 4 (marcados como <b>novos</b>), com a situação de cada um no software entregue e a forma como foi validado. Os requisitos de classe 2 e 3 vêm, em sua maioria, do enunciado da disciplina.</p>
+    <div class="tcap"><b>Tabela 2.2.1:</b> <i>Mapa de requerimentos e situação na entrega final.</i></div>
+    <table style="font-size:8.6pt">
+      <tr><th style="width:10%">Classe</th><th style="width:6%">Nº</th><th style="width:27%">Requisito</th><th style="width:12%">Situação</th><th>Como foi atendido e validado</th></tr>
+      <tr><td class="c" rowspan="3">1 –<br>Robustez</td><td class="c">1.1</td><td>Continuar operando com perda de até 10% dos pacotes.</td><td class="c"><span class="ok">Atendido</span></td><td>Cada pacote é independente: uma perda só atrasa a atualização daquele campo. As perdas são contadas pela <code>sequencia</code> de cada MU e mostradas na aba MUs. Teste automático com pacotes perdidos e inválidos; sem perda induzida em rede.</td></tr>
+      <tr class="z"><td class="c">1.2</td><td>Tolerar picos de carga sem afetar o desempenho (até 150% do normal).</td><td class="c"><span class="ok">Atendido</span></td><td>Buffer de 4 MB no socket para rajadas de <code>MED_EVENTO</code>; avaliação limitada a uma vez a cada 5 ms por condição. Ensaiado com rajadas de eventos do simulador (seção 4).</td></tr>
+      <tr><td class="c">1.3</td><td>Retomar a operação automaticamente após falha de comunicação.</td><td class="c"><span class="ok">Atendido</span></td><td>Porta UDP que falha é reaberta a cada 2 s, sem parar as outras; o envio do relatório tenta de novo no período seguinte; MU ou chave que volta a enviar sai de “sem dados” sozinha. Teste automático de MU e chave caladas.</td></tr>
+      <tr class="z"><td class="c" rowspan="2">2 –<br>Funcional</td><td class="c">2.1</td><td>Permitir a criação dinâmica de regras de filtragem pelo usuário.</td><td class="c"><span class="ok">Atendido</span></td><td>Cadastro, edição e remoção pela interface, em execução; condições salvas em <code>condicoes.json</code>. Testes de criação, edição inválida e persistência.</td></tr>
+      <tr><td class="c">2.2</td><td>Identificar eventos com base nas correntes (I<sub>A</sub>, I<sub>B</sub> e I<sub>C</sub>) do Módulo 1.</td><td class="c"><span class="ok">Atendido e ampliado</span></td><td>Além das correntes, qualquer campo do JSON dos Módulos 1, 2 e 6 (trip, estado da MU, estado da chave…). Ensaio com o simulador do Módulo 1 e o Módulo 2 (seção 4).</td></tr>
+    </table>
+  </div>
+  <div class="rodape"><div class="faixa"></div><span class="num">8</span></div>
+</div>
+
+<!-- ===================== 9. 2.2 (parte 2) ===================== -->
+<div class="page">
+  <div class="topo"><div class="faixa"></div><img src="logo-ufu.png" alt=""><div class="barra"></div><div class="txt">TR01: Reporte técnico de sistema de filtragem de parâmetros e eventos para disciplina de STR<br>Graduação em Eng. de Computação – Faculdade de Eng. Elétrica - Univ. Fed. Uberlândia<br>Versão deste documento: 3.0 de dezembro de 2026</div></div>
+  <div class="corpo">
+    <div class="tcap" style="margin-top:3mm"><b>Tabela 2.2.1 (continuação):</b> <i>Mapa de requerimentos e situação na entrega final.</i></div>
+    <table style="font-size:8.6pt">
+      <tr><th style="width:10%">Classe</th><th style="width:6%">Nº</th><th style="width:27%">Requisito</th><th style="width:12%">Situação</th><th>Como foi atendido e validado</th></tr>
+      <tr class="z"><td class="c" rowspan="6">2 –<br>Funcional</td><td class="c">2.3<br><i>novo</i></td><td>Interface para inserir uma condição similar a uma <i>query</i>, com ID, sobre os campos dos JSONs dos outros módulos.</td><td class="c"><span class="ok">Atendido</span></td><td>Linguagem própria com <code>&amp;&amp; || !</code>, comparadores, unidades, mínimo/máximo/média em 1 s e nome da MU ou chave (seção 3.3). ID inteiro automático, nunca reaproveitado. Testes do analisador, inclusive o exemplo do enunciado.</td></tr>
+      <tr><td class="c">2.4</td><td>Detectar a alteração de estado e enviar pacotes UDP ao módulo de monitoramento visual.</td><td class="c"><span class="ok">Atendido</span></td><td><code>RELATORIO_M4</code> no formato combinado com o Módulo 3, a cada 0,5 s e na hora a cada mudança. Teste de pacote UDP de entrada até o relatório UDP de saída; ensaio com o Módulo 3 em outro computador.</td></tr>
+      <tr class="z"><td class="c">2.5<br><i>novo</i></td><td>Mostrar na interface “ID condição atendida!”.</td><td class="c"><span class="ok">Atendido</span></td><td>Aviso na lista da janela, como <code>16 Curto A: condição atendida! (MU-01)</code>, e linha da condição destacada na cor escolhida. Teste do texto do aviso.</td></tr>
+      <tr><td class="c">2.6<br><i>novo</i></td><td>Cada condição deve ser uma thread independente.</td><td class="c"><span class="ok">Atendido</span></td><td>Classe <code>Condicao(threading.Thread)</code>: uma thread <code>T_COND_&lt;ID&gt;</code> por condição, com estado e contadores próprios (seção 2.5.2).</td></tr>
+      <tr class="z"><td class="c">2.7<br><i>novo</i></td><td>Optativo: avisar por mensagem (WhatsApp, via Twilio).</td><td class="c"><span class="ok">Atendido com Telegram</span></td><td>Mensagem pela API de bots do Telegram, gratuita, em vez do WhatsApp/Twilio, ligada por condição. Testes com servidor falso; mensagem real recebida.</td></tr>
+      <tr><td class="c">2.8<br><i>novo</i></td><td>Contar os eventos no total e por MU.</td><td class="c"><span class="ok">Atendido</span></td><td>Colunas Eventos da tabela de condições e da aba MUs; campos <code>eventosTotal</code> e <code>eventosPorMU</code> do relatório. Teste de uma contagem por borda.</td></tr>
+      <tr class="z"><td class="c" rowspan="2">3 – Não<br>funcionais</td><td class="c">3.1</td><td>A leitura de pacotes deve ocorrer com um intervalo mínimo de 10 ms.</td><td class="c"><span class="ok">Atendido e superado</span></td><td>Sem <i>polling</i>: a recepção é acordada por pacote. No ensaio, o aviso saiu até 15 ms após a chegada do trip do Módulo 2.</td></tr>
+      <tr><td class="c">3.2<br><i>novo</i></td><td>Enviar o relatório em até 500 ms após a detecção da alteração.</td><td class="c"><span class="ok">Atendido</span></td><td>Relatório extra imediato na mudança; periódico com intervalo médio de 465 ms e máximo de 521 ms no ensaio, contando os extras.</td></tr>
+    </table>
+    <p style="font-size:9.5pt;margin-top:1mm">O requisito 2.4 da versão 2.0 previa envio <b>apenas</b> na mudança de estado. O Módulo 3 usa o relatório também como sinal de vida (espera no máximo 1,5 s), por isso ele passou a sair a cada 0,5 s, além de imediatamente na mudança.</p>
+  </div>
+  <div class="rodape"><div class="faixa"></div><span class="num">9</span></div>
+</div>
+
+<!-- ===================== 10. 2.3 + 2.4 ===================== -->
+<div class="page">
+  <div class="topo"><div class="faixa"></div><img src="logo-ufu.png" alt=""><div class="barra"></div><div class="txt">TR01: Reporte técnico de sistema de filtragem de parâmetros e eventos para disciplina de STR<br>Graduação em Eng. de Computação – Faculdade de Eng. Elétrica - Univ. Fed. Uberlândia<br>Versão deste documento: 3.0 de dezembro de 2026</div></div>
+  <div class="corpo">
+    <h2 style="margin-top:2mm">2.3 – Versionamento</h2>
+    <p>Os recursos do software e deste documento foram distribuídos em versões conforme a tabela a seguir.</p>
+    <div class="tcap"><b>Tabela 2.3.1:</b> <i>Tabela de recursos do sistema e versão.</i></div>
+    <table class="cinza" style="font-size:9pt">
+      <tr><th style="width:16%">Versão</th><th>Recurso</th></tr>
+      <tr><td class="c"><b>1.0</b><br><i>(out/26)</i></td><td><ul style="margin:0;padding-left:5mm"><li>Visão geral da solução</li><li>Principais elementos de projeto</li><li>Requerimentos básicos</li><li>Modelagem de pacotes e fluxo de pacotes</li></ul></td></tr>
+      <tr><td class="c"><b>2.0</b><br><i>(out/26)</i></td><td><ul style="margin:0;padding-left:5mm"><li>Distribuição de responsabilidades da equipe</li><li>Correções gerais</li></ul></td></tr>
+      <tr><td class="c"><b>3.0</b><br><i>(dez/26)</i></td><td><ul style="margin:0;padding-left:5mm">
+        <li>Software entregue em Python 3 (só biblioteca padrão): interface tkinter, recepção UDP, uma thread por condição e relatório ao Módulo 3</li>
+        <li>Linguagem de condições tipo <i>query</i> com ID automático; edição, etiqueta, cor e atraso de confirmação</li>
+        <li>Integração com os Módulos 1 (medições), 2 (trip), 3 (relatório) e 6 (estado das chaves)</li>
+        <li>Aviso pelo Telegram (optativo), condições salvas em arquivo e 48 testes automáticos</li>
+        <li>Ensaio de integração em três computadores com os Módulos 2 e 3</li></ul></td></tr>
+    </table>
+    <h2 style="margin-top:6mm">2.4 – Distribuição de responsabilidades</h2>
+    <p>As responsabilidades e contribuições dos membros da equipe são distribuídas conforme as funções e tarefas atribuídas, conforme descrito na tabela a seguir.</p>
+    <div class="tcap"><b>Tabela 2.4.1:</b> <i>Tabela de distribuição de responsabilidades da equipe e atribuições individuais.</i></div>
+    <table class="cinza" style="font-size:9pt">
+      <tr><th style="width:16%">Membro</th><th>Atribuições</th></tr>
+      <tr><td class="c" style="font-size:12pt"><b>Pedro</b></td><td><ul style="margin:0;padding-left:5mm"><li>Elaboração dos documentos de requisitos do módulo</li><li>Desenvolvimento do código do projeto</li><li>Revisão do código com validação de requisitos</li><li>Integração e ensaios com os Módulos 1, 2, 3 e 6</li></ul></td></tr>
+    </table>
+    <p style="margin-top:4mm">O código-fonte, as instruções de uso e os testes estão no repositório <b>github.com/pedroairesfa/sctr-modulo4</b>.</p>
+  </div>
+  <div class="rodape"><div class="faixa"></div><span class="num">10</span></div>
+</div>
+
+<!-- ===================== 11. 2.5.1 Máquina de estados ===================== -->
+<div class="page">
+  <div class="topo"><div class="faixa"></div><img src="logo-ufu.png" alt=""><div class="barra"></div><div class="txt">TR01: Reporte técnico de sistema de filtragem de parâmetros e eventos para disciplina de STR<br>Graduação em Eng. de Computação – Faculdade de Eng. Elétrica - Univ. Fed. Uberlândia<br>Versão deste documento: 3.0 de dezembro de 2026</div></div>
+  <div class="corpo">
+    <h2 style="margin-top:2mm">2.5 – Elementos de projeto</h2>
+    <h3>2.5.1 – Máquina de estados</h3>
+    <p>Baseado nos cenários identificados e nos requisitos, tem-se a seguinte máquina de estados do software entregue. Os estados E3 a E7 ocorrem em paralelo: E3 na thread de recepção e E4 a E7 em cada thread de condição.</p>
+    <div class="fig"><div class="linha"></div>
+      <svg viewBox="0 0 640 470" font-family="Calibri, sans-serif" font-size="11">
+        <defs><marker id="a7" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#4472c4"/></marker></defs>
+        <circle cx="140" cy="20" r="14" fill="#4472c4" stroke="#2f528f"/>
+        <g fill="none" stroke="#4472c4" stroke-width="1.2" marker-end="url(#a7)">
+          <path d="M140 34V58"/>
+          <path d="M272 92H322"/>
+          <path d="M140 156V196"/>
+          <path d="M272 232H296V112H322"/>
+          <path d="M470 138V166"/>
+          <path d="M470 228V256"/>
+          <path d="M470 330V360"/>
+                    <path d="M322 400H272"/>
+          <path d="M140 362V340H306V100H322"/>
+        </g>
+        <path d="M618 292H630V70H620" fill="none" stroke="#4472c4" stroke-width="1.2" marker-end="url(#a7)"/>
+        <g fill="#ffe699" stroke="#000" stroke-width="1"><rect x="8" y="58" width="264" height="98"/><rect x="8" y="196" width="264" height="74"/><rect x="322" y="58" width="296" height="80"/><rect x="322" y="166" width="296" height="62"/><rect x="322" y="256" width="296" height="74"/><rect x="322" y="360" width="296" height="80"/><rect x="8" y="362" width="264" height="96"/></g>
+        <g font-size="10.5">
+          <text x="140" y="73" text-anchor="middle" font-weight="700">E1 – Inicialização</text><path d="M16 78H264" stroke="#000"/>
+          <text x="16" y="93">- CARREGA CONFIG.JSON E CONDICOES.JSON</text><text x="16" y="107">- ABRE AS PORTAS UDP 5004 E 8080</text><text x="16" y="121">- SOBE AS THREADS (T_RX, T_COND_&lt;ID&gt;,</text><text x="16" y="135">  T_REL, T_TELEGRAM) E ABRE A JANELA</text><text x="16" y="149">- VERIFICA SE AS PORTAS ABRIRAM</text>
+          <text x="140" y="211" text-anchor="middle" font-weight="700">E2 – Aviso de Falha de Rede</text><path d="M16 216H264" stroke="#000"/>
+          <text x="16" y="231">- MOSTRA “FALHA” NA BARRA DE ESTADO</text><text x="16" y="245">- TENTA REABRIR A PORTA A CADA 2 S,</text><text x="16" y="259">  SEM PARAR AS PORTAS QUE FUNCIONAM</text>
+          <text x="470" y="73" text-anchor="middle" font-weight="700">E3 – Recepção de Pacotes (T_RX)</text><path d="M330 78H610" stroke="#000"/>
+          <text x="330" y="93">- RECEBE PACOTES DOS MÓDULOS 1, 2 E 6</text><text x="330" y="107">- DECODIFICA O JSON E GRAVA NA TABELA DE VALORES</text><text x="330" y="121">- ACORDA AS THREADS DE CONDIÇÃO (EVENT)</text><text x="330" y="134">- CADASTRO DE CONDIÇÕES A QUALQUER MOMENTO</text>
+          <text x="470" y="181" text-anchor="middle" font-weight="700">E4 – Avaliação da Condição (T_COND_&lt;ID&gt;)</text><path d="M330 186H610" stroke="#000"/>
+          <text x="330" y="201">- AVALIA A EXPRESSÃO PARA CADA MU, COM A TRAVA</text><text x="330" y="215">- VERDADEIRO, FALSO OU DESCONHECIDO; APLICA O ATRASO</text>
+          <text x="470" y="271" text-anchor="middle" font-weight="700">E5 – Detecção de Alteração de Estado</text><path d="M330 276H610" stroke="#000"/>
+          <text x="330" y="291">- COMPARA O RESULTADO COM O ESTADO ANTERIOR</text><text x="330" y="305">  DAQUELA MU (DETECÇÃO DE BORDA) E VERIFICA SE</text><text x="330" y="319">  HOUVE ATIVAÇÃO OU DESATIVAÇÃO</text>
+          <text x="470" y="375" text-anchor="middle" font-weight="700">E6 – Atualização de Estado</text><path d="M330 380H610" stroke="#000"/>
+          <text x="330" y="395">- GRAVA O NOVO ESTADO DA CONDIÇÃO POR MU</text><text x="330" y="409">- NA ATIVAÇÃO, CONTA O EVENTO (TOTAL E POR MU)</text><text x="330" y="423">- ACORDA A T_REL (EVENT “MUDOU”)</text>
+          <text x="140" y="377" text-anchor="middle" font-weight="700">E7 – Aviso e Envio</text><path d="M16 382H264" stroke="#000"/>
+          <text x="16" y="397">- “ID CONDIÇÃO ATENDIDA!” NA JANELA</text><text x="16" y="411">- RELATORIO_M4 IMEDIATO AO MÓDULO 3</text><text x="16" y="425">  (E PERIÓDICO A CADA 0,5 S)</text><text x="16" y="439">- MENSAGEM PELO TELEGRAM, SE MARCADA</text>
+        </g>
+        <g font-size="9.5" font-style="italic" fill="#404040">
+          <text x="278" y="86">com rede</text>
+          <text x="146" y="182">porta indisponível</text>
+          <text x="476" y="156">dado novo</text>
+          <text x="476" y="246">a cada MU</text>
+          <text x="478" y="349">alteração de estado</text>
+                    <text x="634" y="190" transform="rotate(90 634 190)" text-anchor="middle">sem alteração de estado</text>
+          <text x="210" y="336">volta a esperar dado novo</text>
+        </g>
+      </svg>
+      <div class="leg"><b>Figura 2.5.1.1:</b> <i>Máquina de estados do software.</i></div>
+    </div>
+  </div>
+  <div class="rodape"><div class="faixa"></div><span class="num">11</span></div>
+</div>
+
+<!-- ===================== 12. 2.5.2 Threads ===================== -->
+<div class="page">
+  <div class="topo"><div class="faixa"></div><img src="logo-ufu.png" alt=""><div class="barra"></div><div class="txt">TR01: Reporte técnico de sistema de filtragem de parâmetros e eventos para disciplina de STR<br>Graduação em Eng. de Computação – Faculdade de Eng. Elétrica - Univ. Fed. Uberlândia<br>Versão deste documento: 3.0 de dezembro de 2026</div></div>
+  <div class="corpo">
+    <h3 style="margin-top:2mm">2.5.2 – Threads e sincronização</h3>
+    <p class="rec">Cada thread tem uma tarefa só, e elas se comunicam por objetos compartilhados, nunca chamando código umas das outras. A tabela de valores é a <i>hash table</i> do projeto: a chave é o identificador de quem enviou (MU ou chave) e o valor é o último valor de cada campo, protegido por uma trava reentrante (<code>RLock</code>).</p>
+    <div class="fig"><div class="linha"></div>
+      <svg viewBox="0 0 640 520" font-family="Calibri, sans-serif" font-size="11">
+        <defs><marker id="a8" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#595959"/></marker></defs>
+        <g fill="none" stroke="#595959" stroke-width="1.1" marker-end="url(#a8)">
+          <path d="M92 76H118"/><path d="M302 76H360"/><path d="M210 112V150"/><path d="M470 112V150"/>
+          <path d="M108 266V300"/><path d="M320 266V300"/><path d="M532 266V300"/>
+          <path d="M108 344V378"/><path d="M320 344V378"/><path d="M532 344V378"/>
+          <path d="M108 462V486"/><path d="M320 462V486"/><path d="M532 462V486"/>
+        </g>
+        <rect x="6" y="54" width="86" height="44" rx="6" fill="#fff" stroke="#595959"/>
+        <text x="49" y="73" text-anchor="middle" font-weight="700">Rede UDP</text><text x="49" y="88" text-anchor="middle" font-size="10">5004, 8080</text>
+        <rect x="118" y="40" width="184" height="72" rx="6" fill="#a9d18e" stroke="#548235"/>
+        <text x="130" y="58" font-weight="700">T_RX · recepção</text><text x="130" y="74" font-size="10">decodifica cada JSON</text><text x="130" y="88" font-size="10">grava os campos na tabela</text><text x="130" y="102" font-size="10">toca o Event das condições</text>
+        <rect x="360" y="40" width="220" height="72" rx="6" fill="#f2f2f2" stroke="#595959" stroke-dasharray="5 3"/>
+        <text x="372" y="58" font-weight="700">Tabela de valores (hash table)</text><text x="372" y="74" font-size="10">escopo → {campo: último valor}</text><text x="372" y="88" font-size="10">histórico de 1 s (agregados)</text><text x="372" y="102" font-size="10">trava RLock</text>
+        <text x="216" y="136" font-size="9.5" font-style="italic" fill="#404040">acorda (Event)</text><text x="476" y="136" font-size="9.5" font-style="italic" fill="#404040">lida com a trava</text>
+        <rect x="6" y="150" width="628" height="116" rx="6" fill="none" stroke="#595959"/>
+        <text x="18" y="168" font-weight="700">Threads de condição · uma T_COND_&lt;ID&gt; por condição</text>
+        <g fill="#ffe699" stroke="#7f6000"><rect x="18" y="178" width="180" height="78" rx="6"/><rect x="230" y="178" width="180" height="78" rx="6"/><rect x="442" y="178" width="180" height="78" rx="6"/></g>
+        <g font-size="10"><text x="30" y="196" font-weight="700" font-size="11">T_COND_1</text><text x="30" y="212">1. dorme no seu Event</text><text x="30" y="226">2. avalia com a trava</text><text x="30" y="240">3. compara com o anterior</text>
+        <text x="242" y="196" font-weight="700" font-size="11">T_COND_2</text><text x="242" y="212">mesmo ciclo,</text><text x="242" y="226">outra expressão</text><text x="242" y="240">estado próprio por MU</text>
+        <text x="454" y="196" font-weight="700" font-size="11">T_COND_N</text><text x="454" y="212">criada no cadastro</text><text x="454" y="226">parada ao remover</text><text x="454" y="240">nunca mexe na janela</text></g>
+        <g font-size="9.5" font-style="italic" fill="#404040"><text x="114" y="288">aviso</text><text x="326" y="288">mudou</text><text x="538" y="288">pedido de envio</text></g>
+        <g fill="#f2f2f2" stroke="#595959" stroke-dasharray="5 3"><rect x="18" y="300" width="180" height="44" rx="6"/><rect x="230" y="300" width="180" height="44" rx="6"/><rect x="442" y="300" width="180" height="44" rx="6"/></g>
+        <text x="30" y="318" font-weight="700">Fila de avisos</text><text x="30" y="334" font-size="10">queue.Queue</text>
+        <text x="242" y="318" font-weight="700">Event mudou</text><text x="242" y="334" font-size="10">threading.Event</text>
+        <text x="454" y="318" font-weight="700">Fila do Telegram</text><text x="454" y="334" font-size="10">só condições marcadas</text>
+        <rect x="18" y="378" width="180" height="84" rx="6" fill="#dae3f3" stroke="#2f528f" stroke-width="1.8"/>
+        <text x="30" y="396" font-weight="700">Thread principal</text><g font-size="10"><text x="30" y="412">sobe as outras threads</text><text x="30" y="426">roda a janela (tkinter)</text><text x="30" y="440">a cada 100 ms esvazia a fila</text><text x="30" y="454">e redesenha lendo a tabela</text></g>
+        <g fill="#a9d18e" stroke="#548235"><rect x="230" y="378" width="180" height="84" rx="6"/><rect x="442" y="378" width="180" height="84" rx="6"/></g>
+        <text x="242" y="396" font-weight="700">T_REL · relatório</text><g font-size="10"><text x="242" y="412">acorda no Event mudou</text><text x="242" y="426">ou a cada 0,5 s</text><text x="242" y="440">monta o RELATORIO_M4</text><text x="242" y="454">e envia por UDP</text></g>
+        <text x="454" y="396" font-weight="700">T_TELEGRAM</text><g font-size="10"><text x="454" y="412">tira os pedidos da fila</text><text x="454" y="426">no máximo 1 a cada 30 s</text><text x="454" y="440">por condição</text><text x="454" y="454">envia pela internet</text></g>
+        <g fill="#fff" stroke="#595959"><rect x="18" y="486" width="180" height="28" rx="6"/><rect x="230" y="486" width="180" height="28" rx="6"/><rect x="442" y="486" width="180" height="28" rx="6"/></g>
+        <g text-anchor="middle"><text x="108" y="504">Tela</text><text x="320" y="504">Módulo 3 · UDP 8080</text><text x="532" y="504">API do Telegram</text></g>
+      </svg>
+      <div class="leg"><b>Figura 2.5.2.1:</b> <i>Threads do módulo e objetos compartilhados (tracejados).</i></div>
+    </div>
+    <p class="rec" style="font-size:10.5pt">A recepção solta a trava antes de acordar as condições, para que elas não esperem a recepção terminar. A janela busca os dados a cada 100 ms, em vez de recebê-los, porque o tkinter só aceita a thread principal; os avisos chegam por fila para que nenhum se perca entre duas atualizações da tela.</p>
+  </div>
+  <div class="rodape"><div class="faixa"></div><span class="num">12</span></div>
+</div>
+
+<!-- ===================== 13. 3.1 + 3.2 figura ===================== -->
+<div class="page">
+  <div class="topo"><div class="faixa"></div><img src="logo-ufu.png" alt=""><div class="barra"></div><div class="txt">TR01: Reporte técnico de sistema de filtragem de parâmetros e eventos para disciplina de STR<br>Graduação em Eng. de Computação – Faculdade de Eng. Elétrica - Univ. Fed. Uberlândia<br>Versão deste documento: 3.0 de dezembro de 2026</div></div>
+  <div class="corpo">
+    <h1 style="margin-top:1mm">3 – Modelagem</h1>
+    <h2>3.1 – Blocos de elementos principais</h2>
+    <p>Na sequência é mostrado o diagrama de blocos da arquitetura do sistema.</p>
+    <div class="fig"><div class="linha"></div>
+      <svg viewBox="0 0 640 230" font-family="Calibri, sans-serif" font-size="10.5">
+        <rect x="150" y="8" width="340" height="214" fill="#fff2cc" stroke="#000"/>
+        <text x="320" y="26" text-anchor="middle" font-weight="700" font-size="11.5">COMPUTADOR (PYTHON 3, SÓ BIBLIOTECA PADRÃO)</text><path d="M160 31H480" stroke="#000"/>
+        <g fill="#ffe699" stroke="#000"><rect x="168" y="42" width="304" height="40"/><rect x="168" y="92" width="146" height="54"/><rect x="326" y="92" width="146" height="54"/><rect x="168" y="156" width="146" height="54"/><rect x="326" y="156" width="146" height="54"/></g>
+        <text x="320" y="58" text-anchor="middle" font-weight="700">Interface gráfica (thread principal)</text><text x="320" y="73" text-anchor="middle" font-size="9.5">cadastro, edição e remoção de condições; avisos; abas MUs, Chaves e Rede</text>
+        <text x="241" y="110" text-anchor="middle" font-weight="700">T_RX</text><text x="241" y="124" text-anchor="middle" font-size="9.5">recepção UDP e</text><text x="241" y="137" text-anchor="middle" font-size="9.5">tabela de valores</text>
+        <text x="399" y="110" text-anchor="middle" font-weight="700">T_COND_&lt;ID&gt;</text><text x="399" y="124" text-anchor="middle" font-size="9.5">uma thread por condição</text><text x="399" y="137" text-anchor="middle" font-size="9.5">(máquina de estados)</text>
+        <text x="241" y="174" text-anchor="middle" font-weight="700">T_REL</text><text x="241" y="188" text-anchor="middle" font-size="9.5">RELATORIO_M4 ao Módulo 3</text><text x="241" y="201" text-anchor="middle" font-size="9.5">(0,5 s e na mudança)</text>
+        <text x="399" y="174" text-anchor="middle" font-weight="700">T_TELEGRAM</text><text x="399" y="188" text-anchor="middle" font-size="9.5">aviso por mensagem</text><text x="399" y="201" text-anchor="middle" font-size="9.5">(optativo)</text>
+        <ellipse cx="60" cy="118" rx="52" ry="20" fill="#fff" stroke="#000"/><text x="60" y="122" text-anchor="middle">switch / roteador</text>
+        <path d="M112 118H168" stroke="#00b0f0" stroke-width="2.5"/>
+        <ellipse cx="575" cy="183" rx="52" ry="20" fill="#fff" stroke="#000"/><text x="575" y="187" text-anchor="middle">internet</text>
+        <path d="M472 183H523" stroke="#00b0f0" stroke-width="2.5"/>
+        <circle cx="575" cy="62" r="18" fill="#fff" stroke="#2f528f"/><circle cx="569" cy="57" r="1.8"/><circle cx="581" cy="57" r="1.8"/><path d="M567 67Q575 74 583 67" fill="none" stroke="#2f528f"/>
+        <text x="575" y="96" text-anchor="middle">usuário</text>
+        <path d="M472 62H555" stroke="#7f7f7f"/>
+      </svg>
+      <div class="leg"><b>Figura 3.1.1:</b> Componentes básicos do módulo.</div>
+    </div>
+    <h2>3.2 – Fluxo geral de pacotes</h2>
+    <p>A figura a seguir resume os pacotes trocados entre o módulo de filtragem e os demais módulos. Todos são JSON em UTF-8, um por datagrama UDP.</p>
+    <div class="fig"><div class="linha"></div>
+      <svg viewBox="0 0 640 250" font-family="Calibri, sans-serif" font-size="10.5">
+        <defs><marker id="a9" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#000"/></marker></defs>
+        <g fill="#d9d9d9" stroke="#595959"><rect x="6" y="8" width="230" height="58"/><rect x="6" y="96" width="230" height="58"/><rect x="6" y="184" width="230" height="58"/><rect x="430" y="40" width="204" height="78"/></g>
+        <rect x="302" y="96" width="94" height="58" fill="#fff2cc" stroke="#000"/>
+        <rect x="430" y="150" width="204" height="58" fill="#fff" stroke="#595959"/>
+        <g fill="none" stroke="#000" stroke-width="1" marker-end="url(#a9)"><path d="M236 37H262V112H302"/><path d="M236 125H302"/><path d="M236 213H262V138H302"/><path d="M396 112H412V79H430"/><path d="M396 138H412V179H430"/></g>
+        <g font-size="9" font-style="italic"><text x="240" y="30">UDP 5004</text><text x="240" y="122">UDP 8080</text><text x="240" y="228">UDP 8080</text><text x="416" y="70">8080</text><text x="416" y="196">HTTPS</text></g>
+        <text x="121" y="24" text-anchor="middle" font-weight="700">Módulo 1 – MU (medição)</text><text x="121" y="40" text-anchor="middle" font-size="9.5">MED_PERIODICA (RMS a cada 100 ms)</text><text x="121" y="54" text-anchor="middle" font-size="9.5">MED_EVENTO (RMS rápido em evento)</text>
+        <text x="121" y="112" text-anchor="middle" font-weight="700">Módulo 2 – Proteção 50/51</text><text x="121" y="128" text-anchor="middle" font-size="9.5">protection_event (broadcast)</text><text x="121" y="142" text-anchor="middle" font-size="9.5">trip, result50, result51, current</text>
+        <text x="121" y="200" text-anchor="middle" font-weight="700">Módulo 6 – Atuador (chave)</text><text x="121" y="216" text-anchor="middle" font-size="9.5">EST_CHAVE (broadcast)</text><text x="121" y="230" text-anchor="middle" font-size="9.5">idChave, estado, bloqueadaTrip</text>
+        <text x="349" y="118" text-anchor="middle" font-weight="700">Módulo 4</text><text x="349" y="132" text-anchor="middle" font-size="9.5">filtragem</text>
+        <text x="532" y="58" text-anchor="middle" font-weight="700">Módulo 3 – IHM</text><text x="532" y="74" text-anchor="middle" font-size="9.5">RELATORIO_M4 (broadcast)</text><text x="532" y="88" text-anchor="middle" font-size="9.5">a cada 0,5 s e na mudança;</text><text x="532" y="102" text-anchor="middle" font-size="9.5">mostra as condições atendidas</text>
+        <text x="532" y="172" text-anchor="middle" font-weight="700">Telegram (optativo)</text><text x="532" y="188" text-anchor="middle" font-size="9.5">mensagem ao celular quando</text><text x="532" y="201" text-anchor="middle" font-size="9.5">a condição passa a ser atendida</text>
+      </svg>
+      <div class="leg"><b>Figura 3.2.1:</b> Diagrama do fluxo geral de pacotes.</div>
+    </div>
+  </div>
+  <div class="rodape"><div class="faixa"></div><span class="num">13</span></div>
+</div>
+
+<!-- ===================== 14. 3.2 tabelas ===================== -->
+<div class="page">
+  <div class="topo"><div class="faixa"></div><img src="logo-ufu.png" alt=""><div class="barra"></div><div class="txt">TR01: Reporte técnico de sistema de filtragem de parâmetros e eventos para disciplina de STR<br>Graduação em Eng. de Computação – Faculdade de Eng. Elétrica - Univ. Fed. Uberlândia<br>Versão deste documento: 3.0 de dezembro de 2026</div></div>
+  <div class="corpo">
+    <p class="rec" style="margin-top:2mm">O Módulo 4 escuta a porta 5004 (medições do Módulo 1) e a 8080, o barramento onde chegam em <i>broadcast</i> o trip do Módulo 2 e o estado das chaves do Módulo 6. Qualquer outro JSON com o campo <code>tipo</code> também é aceito e seus campos ficam disponíveis para as condições; portas extras (por exemplo, a dos comandos do Módulo 3) podem ser incluídas na configuração. A Tabela 3.2.1 mostra como os pacotes recebidos viram campos das condições.</p>
+    <div class="tcap"><b>Tabela 3.2.1:</b> <i>Pacotes recebidos e campos disponíveis para as condições.</i></div>
+    <table style="font-size:8.6pt">
+      <tr><th style="width:17%">Pacote</th><th style="width:13%">Origem</th><th style="width:17%">Identificação</th><th>Campos usados nas condições</th></tr>
+      <tr><td><code>MED_PERIODICA</code></td><td class="c">Módulo 1</td><td><code>idMU</code> (ex.: MU-01)</td><td><code>Ia</code>, <code>Ib</code>, <code>Ic</code> (de <code>rmsA/B/C</code>, em A), <code>erro</code> (estado ERRO), <code>evento</code> = 0, e todos os campos do JSON (<code>estado</code>, <code>sequencia</code>…)</td></tr>
+      <tr class="z"><td><code>MED_EVENTO</code></td><td class="c">Módulo 1</td><td><code>idMU</code></td><td><code>Ia</code>, <code>Ib</code>, <code>Ic</code> (de <code>rmsRapido</code>, 32 amostras), <code>evento</code> = 1 e os demais campos</td></tr>
+      <tr><td><code>protection_event</code></td><td class="c">Módulo 2</td><td><code>mcu_id</code> 1 → MU-01</td><td><code>trip</code>, <code>trip50</code>, <code>trip51</code> (de <code>result50/51</code>), <code>current</code>, <code>function</code>, <code>event</code>. Antes do primeiro pacote, o trip vale 0.</td></tr>
+      <tr class="z"><td><code>EST_CHAVE</code></td><td class="c">Módulo 6</td><td><code>idChave</code> (ex.: CH-01)</td><td><code>estado</code> (ABERTA/FECHADA), <code>bloqueadaTrip</code>, <code>idRequisicao</code>, <code>timestampMs</code></td></tr>
+    </table>
+    <p class="rec">A <i>hash table</i> da versão 2.0, indexada por dispositivo e com pares filtro/estado, foi dividida em duas estruturas, porque cada condição passou a ser uma thread: a <b>tabela de valores</b>, compartilhada, com os dados recebidos (Tabela 3.2.2); e o <b>estado de cada condição por MU</b>, guardado dentro da própria thread.</p>
+    <div class="tcap"><b>Tabela 3.2.2:</b> <i>Estruturas de armazenamento.</i></div>
+    <table style="font-size:8.6pt">
+      <tr><th style="width:24%">Estrutura</th><th style="width:30%">Chave → valor</th><th>Significado</th></tr>
+      <tr><td>Tabela de valores (compartilhada)</td><td><code>escopo</code> → {<code>campo</code>: último valor}</td><td>Escopo é a MU (MU-01) ou a chave (CH-01). Guarda também o instante do último pacote, para marcar dados velhos como desconhecidos (MU: 1 s; chave: 3 s).</td></tr>
+      <tr class="z"><td>Histórico de agregados</td><td>(<code>escopo</code>, <code>campo</code>) → fila de (instante, valor)</td><td>Só para campos usados com <code>,min</code>, <code>,max</code> ou <code>,med</code>; guarda o último 1 s.</td></tr>
+      <tr><td>Estado da condição (por thread)</td><td><code>MU</code> → verdadeiro / falso / desconhecido</td><td>Resultado anterior de cada MU, usado na detecção de borda; mais os contadores de eventos e o instante em que ficou verdadeira (para o atraso).</td></tr>
+      <tr class="z"><td>Condições salvas</td><td>arquivo <code>condicoes.json</code></td><td>ID, etiqueta, expressão, cor, atraso e Telegram de cada condição; recarregadas na partida, com o mesmo ID.</td></tr>
+    </table>
+  </div>
+  <div class="rodape"><div class="faixa"></div><span class="num">14</span></div>
+</div>
+
+<!-- ===================== 15. RELATORIO_M4 + 3.3 ===================== -->
+<div class="page">
+  <div class="topo"><div class="faixa"></div><img src="logo-ufu.png" alt=""><div class="barra"></div><div class="txt">TR01: Reporte técnico de sistema de filtragem de parâmetros e eventos para disciplina de STR<br>Graduação em Eng. de Computação – Faculdade de Eng. Elétrica - Univ. Fed. Uberlândia<br>Versão deste documento: 3.0 de dezembro de 2026</div></div>
+  <div class="corpo">
+    <p class="rec" style="margin-top:2mm">O pacote enviado ao Módulo 3 segue o formato combinado com a equipe do Módulo 3 e substitui o pacote <code>{id, filter, threshold_achieved}</code> da versão 2.0. Exemplo com uma condição atendida:</p>
+<pre class="json">{"tipo": "RELATORIO_M4", "sequencia": 111, "timestampMs": 1796502070226, "qtdCondicoes": 5,
+ "condicoesAtendidas": [{"idCondicao": 16, "descricao": "Curto na MU-01", "mus": ["MU-01"],
+   "expressao": "MU-01.Ia &gt; 50 A &amp;&amp; MU-01.trip", "etiqueta": "Curto na MU-01", "cor": "#e92a2a"}],
+ "eventosTotal": 3, "eventosPorMU": {"MU-01": 3}}</pre>
+    <div class="tcap"><b>Tabela 3.2.3:</b> <i>Formato do pacote de dados gerado pelo módulo 4 (RELATORIO_M4).</i></div>
+    <table style="font-size:8.6pt">
+      <tr><th style="width:27%">Campo</th><th style="width:13%">Valores</th><th>Significado</th></tr>
+      <tr><td><code>tipo</code></td><td class="c">string</td><td>Sempre “RELATORIO_M4”</td></tr>
+      <tr class="z"><td><code>sequencia</code></td><td class="c">int</td><td>Sobe 1 a cada relatório</td></tr>
+      <tr><td><code>timestampMs</code></td><td class="c">int</td><td>Hora do envio, em ms desde 1970</td></tr>
+      <tr class="z"><td><code>qtdCondicoes</code></td><td class="c">int</td><td>Condições cadastradas</td></tr>
+      <tr><td><code>condicoesAtendidas</code></td><td class="c">lista</td><td>Condições atendidas agora ou desde o relatório anterior (vazia se nenhuma)</td></tr>
+      <tr class="z"><td>· <code>idCondicao</code></td><td class="c">int</td><td>ID da condição</td></tr>
+      <tr><td>· <code>descricao</code></td><td class="c">string</td><td>Etiqueta da condição, ou a expressão se não houver etiqueta: é o texto que a IHM mostra</td></tr>
+      <tr class="z"><td>· <code>mus</code></td><td class="c">lista</td><td>MUs em que a condição foi atendida</td></tr>
+      <tr><td>· <code>expressao</code>, <code>etiqueta</code>, <code>cor</code></td><td class="c">string</td><td>A condição como foi cadastrada; <code>cor</code> é “#rrggbb” ou null</td></tr>
+      <tr class="z"><td><code>eventosTotal</code>, <code>eventosPorMU</code></td><td class="c">int, objeto</td><td>Contagem de eventos (extras; o Módulo 3 não usa)</td></tr>
+    </table>
+    <h2 style="margin-top:4mm">3.3 – Linguagem das condições</h2>
+    <p class="rec">A condição é analisada uma vez, no cadastro, e vira uma árvore que a thread avalia sem usar <code>eval()</code>; um texto inválido é recusado com a posição do erro. Exemplo: <code>MU-01.Ia &gt; 50 A &amp;&amp; MU-01.Ic,min &gt; 3 A &amp;&amp; MU-01.trip</code>.</p>
+    <div class="tcap"><b>Tabela 3.3.1:</b> <i>Recursos da linguagem das condições.</i></div>
+    <table style="font-size:8.6pt">
+      <tr><th style="width:30%">Recurso</th><th>Exemplo</th></tr>
+      <tr><td>Comparadores e lógica</td><td><code>&gt; &lt; &gt;= &lt;= = !=</code>, <code>&amp;&amp; || !</code> (ou AND OR NOT) e parênteses</td></tr>
+      <tr class="z"><td>Correntes com unidade</td><td><code>MU-01.Ia &gt; 50 A</code> (aceita mA e kA)</td></tr>
+      <tr><td>Trip do Módulo 2</td><td><code>MU-01.trip</code>, <code>trip50</code>, <code>trip51</code></td></tr>
+      <tr class="z"><td>Chave do Módulo 6</td><td><code>CH-01.estado == "ABERTA"</code>, <code>CH-01.bloqueadaTrip</code></td></tr>
+      <tr><td>Mínimo, máximo e média no último 1 s</td><td><code>MU-01.Ic,min &gt; 3 A</code>, <code>Ia,max</code>, <code>Ia,med</code></td></tr>
+      <tr class="z"><td>Sem o nome da MU</td><td><code>Ia &gt; 50 A</code> vale para cada MU separadamente, e o aviso diz qual</td></tr>
+      <tr><td>Lógica de três valores</td><td>Campo desconhecido torna a comparação desconhecida: “falso &amp;&amp; desconhecido” é falso; a condição só dispara quando é verdadeira</td></tr>
+      <tr class="z"><td>Atraso de confirmação</td><td><code>MU-01.trip &amp;&amp; CH-01.estado == "FECHADA"</code> com 200 ms: falha de abertura da chave</td></tr>
+    </table>
+  </div>
+  <div class="rodape"><div class="faixa"></div><span class="num">15</span></div>
+</div>
+
+<!-- ===================== 16. 4 Validação ===================== -->
+<div class="page">
+  <div class="topo"><div class="faixa"></div><img src="logo-ufu.png" alt=""><div class="barra"></div><div class="txt">TR01: Reporte técnico de sistema de filtragem de parâmetros e eventos para disciplina de STR<br>Graduação em Eng. de Computação – Faculdade de Eng. Elétrica - Univ. Fed. Uberlândia<br>Versão deste documento: 3.0 de dezembro de 2026</div></div>
+  <div class="corpo">
+    <h1 style="margin-top:1mm">4 – Validação e ensaios</h1>
+    <h2>4.1 – Testes automáticos</h2>
+    <p class="rec">O repositório tem 48 testes automáticos (<code>python -m unittest</code>), que rodam sem rede real e sem interface. Todos passam na versão entregue.</p>
+    <div class="tcap"><b>Tabela 4.1.1:</b> <i>Testes automáticos por assunto.</i></div>
+    <table style="font-size:8.8pt">
+      <tr><th style="width:30%">Assunto</th><th>O que é verificado</th></tr>
+      <tr><td>Linguagem das condições</td><td>Exemplo do enunciado, comparadores, unidades, apelidos das fases, escopo e sufixos, textos inválidos, campo ausente como desconhecido</td></tr>
+      <tr class="z"><td>Recepção dos pacotes</td><td><code>MED_PERIODICA</code>, <code>MED_EVENTO</code>, <code>protection_event</code>, <code>EST_CHAVE</code>, pacotes inválidos, contagem de perdas, MU e chave caladas</td></tr>
+      <tr><td>Condições e threads</td><td>Uma mudança por borda, MUs avaliadas separadamente, ID automático, atraso, edição e persistência, etiqueta e cor</td></tr>
+      <tr class="z"><td>Relatório ao Módulo 3</td><td>Campos esperados pelo Módulo 3 e caminho completo de um pacote UDP de entrada até o relatório UDP de saída</td></tr>
+      <tr><td>Telegram</td><td>Envio por servidor falso, erros da API, intervalo mínimo por condição, credenciais e conexão por IPv4</td></tr>
+    </table>
+    <h2 style="margin-top:4mm">4.2 – Ensaio de integração</h2>
+    <p class="rec">Em 05/12/2026 o módulo foi ensaiado em três computadores na rede da UFU: Módulo 2 (proteção), Módulo 3 (IHM, com o simulador das MUs 01 a 03) e Módulo 4, durante 112,7 s, com sete condições cadastradas e dois curtos de 300 A na MU-01.</p>
+    <div class="tcap"><b>Tabela 4.2.1:</b> <i>Resultados do ensaio de 05/12/2026.</i></div>
+    <table style="font-size:8.8pt">
+      <tr><th style="width:52%">Medida</th><th>Resultado</th></tr>
+      <tr><td>Datagramas recebidos / inválidos / perdas de sequência</td><td class="c">6309 / 0 / 0</td></tr>
+      <tr class="z"><td>Relatórios enviados ao Módulo 3</td><td class="c">243</td></tr>
+      <tr><td>Intervalo entre relatórios (médio / máximo)</td><td class="c">465 ms / 521 ms</td></tr>
+      <tr class="z"><td>Chegada do trip do Módulo 2 até o aviso</td><td class="c">até 15 ms</td></tr>
+      <tr><td>Ativações de condições</td><td class="c">15, um aviso por curto, sem repetição</td></tr>
+    </table>
+    <p class="rec">Em 08/12/2026, na rede do roteador do laboratório, o módulo recebeu os pacotes <code>EST_CHAVE</code> do Módulo 6 (chave CH-01) e enviou o relatório em <i>broadcast</i> pela mesma rede. O aviso pelo Telegram foi verificado com o envio de uma mensagem real ao bot configurado.</p>
+    <h2 style="margin-top:3mm">4.3 – Limitações conhecidas</h2>
+    <ul style="font-size:10.5pt">
+      <li>As condições das chaves foram testadas com o Módulo 6 enviando o estado; a sequência completa trip → abertura da chave não foi ensaiada com os três hardwares juntos.</li>
+      <li>A perda de 10% dos pacotes (requisito 1.1) foi verificada por projeto e por teste automático, sem perda induzida em rede.</li>
+      <li>O aviso pelo Telegram depende de internet no computador do Módulo 4.</li>
+    </ul>
+  </div>
+  <div class="rodape"><div class="faixa"></div><span class="num">16</span></div>
+</div>
+
+<!-- ===================== 17. 5 Alterações ===================== -->
+<div class="page">
+  <div class="topo"><div class="faixa"></div><img src="logo-ufu.png" alt=""><div class="barra"></div><div class="txt">TR01: Reporte técnico de sistema de filtragem de parâmetros e eventos para disciplina de STR<br>Graduação em Eng. de Computação – Faculdade de Eng. Elétrica - Univ. Fed. Uberlândia<br>Versão deste documento: 3.0 de dezembro de 2026</div></div>
+  <div class="corpo">
+    <h1 style="margin-top:1mm">5 – Alterações em relação à versão 2.0</h1>
+    <p class="rec">A tabela abaixo resume o que mudou entre o projeto da versão 2.0 e o software entregue, e o motivo de cada mudança.</p>
+    <div class="tcap"><b>Tabela 5.1:</b> <i>Alterações de projeto.</i></div>
+    <table style="font-size:8.6pt">
+      <tr><th style="width:17%">Tema</th><th style="width:27%">Versão 2.0</th><th style="width:27%">Versão 3.0 (entregue)</th><th>Motivo</th></tr>
+      <tr><td>Regras</td><td>Parâmetro, operador (&lt;, = ou &gt;) e valor, sobre I<sub>A</sub>, I<sub>B</sub> e I<sub>C</sub></td><td>Condição tipo <i>query</i> com lógica, unidades, agregados e qualquer campo dos JSONs</td><td>Requisito do professor: condição similar a uma <i>query</i></td></tr>
+      <tr class="z"><td>Identificação</td><td>Sem ID de regra</td><td>ID inteiro automático, etiqueta e cor</td><td>Requisito: “ID condição atendida!”</td></tr>
+      <tr><td>Threads</td><td>Uma thread por dispositivo (IED)</td><td>Uma thread por condição, mais T_RX, T_REL e T_TELEGRAM</td><td>Requisito: cada condição é uma thread independente</td></tr>
+      <tr class="z"><td>Fontes de dados</td><td>Só o Módulo 1</td><td>Módulos 1, 2 e 6, e qualquer JSON com <code>tipo</code></td><td>Condições sobre trip e estado das chaves</td></tr>
+      <tr><td>Leitura</td><td><i>Polling</i> com intervalo mínimo de 10 ms</td><td>Recepção acordada por pacote (<i>selectors</i>); avaliação a no máximo cada 5 ms</td><td>Menor atraso, sem espera ocupada</td></tr>
+      <tr class="z"><td>Armazenamento</td><td><i>Hash table</i> dispositivo → (filtro, estado)</td><td>Tabela de valores compartilhada e estado por MU dentro de cada thread</td><td>Separar dados recebidos de estado das condições</td></tr>
+      <tr><td>Relatório</td><td><code>{id, filter, threshold_achieved}</code>, só na mudança</td><td><code>RELATORIO_M4</code> a cada 0,5 s e na hora a cada mudança</td><td>Formato combinado com o Módulo 3, que usa o relatório como sinal de vida</td></tr>
+      <tr class="z"><td>Dados ausentes</td><td>Não tratado</td><td>Lógica de três valores; MU sem dados há 1 s e chave há 3 s ficam desconhecidas</td><td>Evitar alarme falso com valor antigo</td></tr>
+      <tr><td>Confirmação</td><td>Não previsto</td><td>Atraso de confirmação por condição</td><td>Detectar situações que precisam durar (ex.: falha de abertura)</td></tr>
+      <tr class="z"><td>Aviso remoto</td><td>Não previsto</td><td>Mensagem pelo Telegram, por condição</td><td>Optativo do professor (WhatsApp), com API gratuita</td></tr>
+      <tr><td>Persistência</td><td>Não previsto</td><td>Condições salvas em <code>condicoes.json</code> e editáveis</td><td>Não perder as regras ao reiniciar</td></tr>
+    </table>
+  </div>
+  <div class="rodape"><div class="faixa"></div><span class="num">17</span></div>
+</div>
+
+</body>
+</html>
